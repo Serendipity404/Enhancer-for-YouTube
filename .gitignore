@@ -1,0 +1,16 @@
+node_modules/
+dist/
+*.log
+
+# Local configuration and downloaded file metadata
+/.mcp.json
+*:Zone.Identifier
+.env
+.env.*
+!.env.example
+
+# Local planning records
+/PLAN.md
+/STATUS.md
+/plans/
+/docs

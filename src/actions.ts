@@ -1,0 +1,268 @@
+import { unsafeWindow } from "$";
+import { settings, ui, notify, type FeedbackPlace } from "./store";
+import { video, player, setSpeed, setVolume, applyQuality } from "./player";
+import { updateBoost } from "./audio";
+export function download(text: string | Blob, name: string) {
+  const url = URL.createObjectURL(
+    typeof text === "string"
+      ? new Blob([text], { type: "application/json" })
+      : text,
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+let scriptPolicy: any;
+export function runScript(place: FeedbackPlace = "toolbar") {
+  try {
+    const page = unsafeWindow as any;
+    const tt = page.trustedTypes;
+    if (tt && !scriptPolicy)
+      scriptPolicy = tt.createPolicy("youtube-enhancer-script-" + Date.now(), {
+        createScript: (source: string) => source,
+      });
+    const script = page.document.createElement("script");
+    const source =
+      "try{(function(){\n" +
+      String(settings.customScript) +
+      '\n}).call(window);document.currentScript.dataset.result="ok";}catch(error){document.currentScript.dataset.result=String(error);}';
+    script.text = scriptPolicy ? scriptPolicy.createScript(source) : source;
+    const nonce = page.document.querySelector("script[nonce]")?.nonce;
+    if (nonce) script.nonce = nonce;
+    page.document.documentElement.append(script);
+    const result = script.dataset.result;
+    script.remove();
+    if (result !== "ok")
+      throw new Error(result || "脚本被页面策略阻止或存在语法错误");
+    notify("自定义脚本执行完成", "success", place);
+  } catch (e) {
+    notify(
+      `脚本执行失败：${String(e)}`,
+      "error",
+      place === "settings" ? "settings" : "toast",
+    );
+  }
+}
+
+function popup() {
+  const v = video(),
+    p = player(v);
+  const id =
+    p?.getVideoData?.().video_id ??
+    new URL(location.href).searchParams.get("v");
+  if (!id) {
+    notify("未识别到视频", "error", "toast");
+    return;
+  }
+  const [width, height] = String(settings.popupSize).split("x");
+  const url = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}&t=${Math.floor(v?.currentTime ?? 0)}s&ye-popup=1`;
+  const w = window.open(
+    url,
+    "youtube-enhancer-popup",
+    `popup=yes,width=${width},height=${height}`,
+  );
+  if (w) {
+    const queue = p?.getPlaylist?.();
+    if (queue?.length) {
+      try {
+        w.sessionStorage.setItem(
+          "ye-popup-queue",
+          JSON.stringify({
+            playlist: queue,
+            index: p?.getPlaylistIndex?.() ?? 0,
+            startSeconds: v?.currentTime ?? 0,
+          }),
+        );
+      } catch {}
+    }
+    v?.pause();
+  } else notify("弹出窗口被浏览器拦截，请允许此站点弹出窗口", "error", "toast");
+}
+export function reversePlaylist() {
+  const p = player(),
+    ids = p?.getPlaylist?.();
+  if (!p || !ids?.length) {
+    notify("请先打开播放列表中的视频", "error", "toast");
+    return;
+  }
+  const reversed = [...ids].reverse(),
+    index = ids.length - 1 - (p.getPlaylistIndex?.() ?? 0),
+    start = p.getCurrentTime?.() ?? 0;
+  if (p.loadPlaylist) {
+    p.loadPlaylist({ playlist: reversed, index, startSeconds: start });
+    ui.playlistReversed = !ui.playlistReversed;
+    const panel = document.querySelector("ytd-playlist-panel-renderer") as any;
+    const contents = panel?.data?.contents;
+    if (Array.isArray(contents)) {
+      panel.set?.("data.contents", [...contents].reverse());
+    }
+  } else notify("当前播放器不支持播放列表控制", "error", "toast");
+}
+export async function action(name: string, place: FeedbackPlace = "toolbar") {
+  if (name === "settings") {
+    ui.open = !ui.open;
+    return;
+  }
+  if (name === "shortcuts") {
+    ui.tab = "脚本与快捷键";
+    ui.open = true;
+    return;
+  }
+  if (name === "experiments") {
+    ui.tab = "实验设置";
+    ui.open = true;
+    return;
+  }
+  if (name === "script") {
+    runScript(place);
+    return;
+  }
+  if (name === "theme") {
+    settings.themeMode =
+      settings.themeMode === "native" ? "enhanced" : "native";
+    return;
+  }
+  if (name === "deep") {
+    settings.themeMode = settings.themeMode === "deep" ? "native" : "deep";
+    return;
+  }
+  if (name === "customTheme") {
+    settings.customCssEnabled = !settings.customCssEnabled;
+    return;
+  }
+  if (name === "comments") {
+    settings.hideComments = !settings.hideComments;
+    return;
+  }
+  if (name === "related") {
+    settings.hideRelated = !settings.hideRelated;
+    return;
+  }
+  if (name === "cards") {
+    settings.hideCards = !settings.hideCards;
+    return;
+  }
+  if (name === "cinema") {
+    ui.cinema = !ui.cinema;
+    if (settings.cinemaResize) ui.large = ui.cinema;
+    return;
+  }
+  if (name === "size") {
+    ui.large = !ui.large;
+    return;
+  }
+  if (name === "filters") {
+    ui.filters = !ui.filters;
+    return;
+  }
+  if (name === "flip") {
+    settings.flip = !settings.flip;
+    return;
+  }
+  if (name === "flipY") {
+    settings.flipY = !settings.flipY;
+    return;
+  }
+  if (name === "filtersPanel") {
+    ui.tab = "滤镜";
+    ui.open = true;
+    return;
+  }
+  if (name === "reversePopup") {
+    reversePlaylist();
+    popup();
+    return;
+  }
+  if (name === "reverse") {
+    reversePlaylist();
+    return;
+  }
+  if (name.startsWith("quality:")) {
+    applyQuality(name.slice(8));
+    return;
+  }
+  const v = video(),
+    p = player(v);
+  if (!v) {
+    notify("当前页面没有视频", "error", "toast");
+    return;
+  }
+  switch (name) {
+    case "loop":
+      ui.loop = !ui.loop;
+      ui.abLoop = false;
+      ui.loopOpen = ui.loop;
+      break;
+    case "stop":
+      v.pause();
+      if (p?.stopVideo) p.stopVideo();
+      else {
+        v.removeAttribute("src");
+        v.load();
+      }
+      notify("已停止加载，点击播放器可重新播放", "info", place);
+      break;
+    case "boost":
+      await updateBoost(!ui.boost);
+      break;
+    case "slower":
+      setSpeed(v, v.playbackRate - Number(settings.speedStep), true);
+      break;
+    case "faster":
+      setSpeed(v, v.playbackRate + Number(settings.speedStep), true);
+      break;
+    case "speed":
+      setSpeed(v, Number(settings.speed), true);
+      break;
+    case "normal":
+      setSpeed(v, 1, true);
+      break;
+    case "focus":
+      p?.focus();
+      break;
+    case "center":
+      p?.scrollIntoView({ block: "center", behavior: "smooth" });
+      break;
+    case "popup":
+      popup();
+      break;
+    case "pip":
+      try {
+        if (document.pictureInPictureElement)
+          await document.exitPictureInPicture();
+        else await v.requestPictureInPicture();
+      } catch (e) {
+        notify(`无法开启画中画：${String(e)}`, "error", "toast");
+      }
+      break;
+    case "shot":
+      try {
+        if (!v.videoWidth) throw new Error("视频画面尚未加载");
+        const canvas = document.createElement("canvas");
+        canvas.width = v.videoWidth;
+        canvas.height = v.videoHeight;
+        canvas.getContext("2d")!.drawImage(v, 0, 0);
+        canvas.toBlob((blob) => {
+          if (blob) {
+            download(
+              blob,
+              `youtube-${p?.getVideoData?.().video_id ?? "video"}-${Math.floor(v.currentTime)}.png`,
+            );
+            notify("截图已交给浏览器下载", "success", place);
+          } else notify("截图失败：未生成图片", "error", "toast");
+        }, "image/png");
+      } catch (e) {
+        notify(`截图失败：${String(e)}`, "error", "toast");
+      }
+      break;
+  }
+}
+export function manualVolume(delta: number) {
+  const v = video();
+  if (v) {
+    v.dispatchEvent(new Event("ye-manual-volume"));
+    setVolume(v, v.volume * 100 + delta);
+  }
+}
