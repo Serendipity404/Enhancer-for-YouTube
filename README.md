@@ -2,8 +2,6 @@
 
 Vue 3 + TypeScript + Vite + vite-plugin-monkey。功能基准为 Enhancer for YouTube™ Chrome 3.0.19，使用独立中文界面及独立代码，不包含原扩展的代码、图标或第三方主题文件。
 
-首次上传项目和发布安装包见 [GitHub 发布教程](docs/GITHUB-PUBLISH.md)。
-
 ## 安装
 
 1. 安装 Node.js 24 LTS（24.15.0 或更新的 24.x 版本），并在浏览器安装 Violentmonkey。
