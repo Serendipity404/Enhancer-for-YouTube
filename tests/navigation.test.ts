@@ -69,6 +69,8 @@ describe("前台视频标签页", () => {
     "/watch?v=aqz-KE-bpKQ&list=PLdemo&index=2&t=42s#test",
     "/shorts/jNQXAC9IVRw?feature=share",
     "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+    "https://m.youtube.com/watch?v=jNQXAC9IVRw&list=PLdemo&t=20s",
+    "https://m.youtube.com/shorts/jNQXAC9IVRw?feature=share",
     "/shorts/jNQXAC9IVRw/",
   ])("只打开一次并明确激活新标签页：%s", (href) => {
     const anchor = link(href);

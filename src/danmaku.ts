@@ -1,6 +1,6 @@
 import { unsafeWindow } from "$";
 import { settings, ui } from "./store";
-import { player, video, identity } from "./player";
+import { player, video, identity, isMobileSite } from "./player";
 import { record, type ChatAction } from "./danmaku-data";
 import { DanmakuSource, type SourceStatus } from "./danmaku-source";
 import { DanmakuEngine, type Flight } from "./danmaku-engine";
@@ -227,8 +227,9 @@ export function installDanmaku(signal: AbortSignal) {
       ],
       context: () => page.ytcfg?.get?.("INNERTUBE_CONTEXT"),
       clientName: () => page.ytcfg?.get?.("INNERTUBE_CONTEXT_CLIENT_NAME") || 1,
+      allowDesktopLiveChat: isMobileSite(),
       frame: () =>
-        document.querySelector<HTMLIFrameElement>("ytd-live-chat-frame iframe"),
+        document.querySelector<HTMLIFrameElement>("ytd-live-chat-frame iframe,ytm-live-chat-frame iframe"),
       preferDom: () => !settings.hideChat,
       fetch: (input, init) => page.fetch(input, init),
       messages: (messages) => {

@@ -70,7 +70,7 @@ export function dataVideoId(data: unknown): string {
 export function commentSeed(data: unknown): string | null {
   for (const node of objects(data)) {
     const section = record(node.itemSectionRenderer);
-    if (section.targetId !== "comments-section") continue;
+    if (!isCommentsTarget(section.targetId)) continue;
     const token = list(section.contents).find((i) => i.continuationItemRenderer)
       ?.continuationItemRenderer?.continuationEndpoint?.continuationCommand
       ?.token;
@@ -86,6 +86,9 @@ export function liveSeed(data: unknown): string | null {
     if (next) return next.token;
   }
   return null;
+}
+function isCommentsTarget(target: unknown) {
+  return target === "comments-section" || target === "engagement-panel-comments-section";
 }
 export function parseComments(data: unknown): {
   messages: DanmakuMessage[];
@@ -109,7 +112,7 @@ export function parseComments(data: unknown): {
       endpoint.reloadContinuationItemsCommand ||
         endpoint.appendContinuationItemsAction,
     );
-    if (action.targetId !== "comments-section") continue;
+    if (!isCommentsTarget(action.targetId)) continue;
     for (const item of list(action.continuationItems)) {
       const thread = record(item.commentThreadRenderer);
       const model = record(

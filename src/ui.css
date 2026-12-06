@@ -26,7 +26,7 @@
   color: var(--ye-text);
   -webkit-font-smoothing: antialiased;
 }
-:host-context(html[dark]),
+:host([data-dark]),
 :host([data-place="inside"]) {
   color-scheme: dark;
   --ye-canvas: #20201f;
@@ -121,6 +121,30 @@ a {
   align-items: center;
   justify-content: center;
   padding: 24px;
+}
+:host([data-touch]) .overlay {
+  inset: var(--ye-vv-top, 0px) 0 auto;
+  height: var(--ye-vv-height, 100dvh);
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  overscroll-behavior: contain;
+}
+:host([data-touch]) .panel {
+  height: 100%;
+  max-height: 100%;
+}
+:host([data-touch]) .content {
+  overscroll-behavior: contain;
+}
+:host([data-touch]) .header .icon-button,
+:host([data-touch]) .tabs button,
+:host([data-touch]) .speed-menu button,
+:host([data-touch]) .touch-controls .icon-button {
+  min-height: 44px;
+}
+:host([data-touch]) .header .icon-button,
+:host([data-touch]) .touch-controls .icon-button {
+  min-width: 44px;
 }
 .panel {
   width: 960px;
@@ -885,6 +909,50 @@ input[type="color"] {
   color: var(--ye-muted);
   background: transparent;
 }
+:host([data-touch]) .toolbar {
+  padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+  pointer-events: none;
+}
+:host([data-touch]) .toolbar-dock {
+  pointer-events: auto;
+}
+:host([data-touch][data-place="inside"]) .toolbar-dock,
+:host([data-touch][data-place="fixed"]) .toolbar-dock {
+  flex-wrap: nowrap;
+  justify-content: safe center;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pinch-zoom;
+  scrollbar-width: thin;
+}
+@media (orientation: landscape) {
+  :host([data-short-viewport]) .toolbar {
+    align-items: flex-start;
+  }
+  :host([data-short-viewport]) .toolbar-dock {
+    max-width: 44%;
+  }
+}
+:host([data-touch]) .toolbar-dock > * {
+  flex-shrink: 0;
+}
+@media (max-width: 480px) {
+  :host([data-touch]) .tool-divider {
+    display: none;
+  }
+}
+:host([data-touch]) .toolbar .tool {
+  width: 44px;
+  height: 44px;
+}
+:host([data-touch]) .speed-trigger {
+  min-height: 44px;
+}
+@media (hover: none) {
+  :host([data-touch]) .toolbar.autohide {
+    --ye-toolbar-opacity: 1;
+  }
+}
 .toolbar .tool:hover {
   background: var(--ye-soft);
   color: var(--ye-text);
@@ -1041,7 +1109,7 @@ input[type="color"] {
   transform: translateX(-50%);
   width: 420px;
   max-width: calc(100vw - 24px);
-  max-height: 75dvh;
+  max-height: min(75dvh, var(--ye-vv-height, 100dvh) - 24px);
   overflow: auto;
   background: var(--ye-surface);
   border: 1px solid var(--ye-line);
@@ -1049,6 +1117,38 @@ input[type="color"] {
   box-shadow: var(--ye-shadow);
   padding: 23px;
   z-index: 2147483647;
+}
+.toolbar .touch-only {
+  display: none;
+}
+:host([data-touch]) .toolbar .touch-only {
+  display: grid;
+}
+.touch-controls {
+  position: relative;
+  inset: auto;
+  transform: none;
+}
+.touch-volume,
+.touch-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.touch-volume {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+}
+.touch-volume input {
+  width: 100%;
+}
+.touch-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.touch-volume button,
+.touch-actions button {
+  min-height: 44px;
+  border: 1px solid var(--ye-line);
 }
 .loop-heading {
   display: flex;

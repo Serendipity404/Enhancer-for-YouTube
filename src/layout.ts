@@ -1,7 +1,8 @@
 import { watch } from "vue";
 import { settings, ui } from "./store";
-import { player } from "./player";
+import { isMobileSite, isPopup, player } from "./player";
 export function installLayout() {
+  const mobile = isMobileSite();
   const panels = Array.from({ length: 4 }, () => {
     const el = document.createElement("div");
     el.style.cssText = "position:fixed;z-index:2147483600;display:none";
@@ -28,6 +29,7 @@ export function installLayout() {
       settings.backdropColor,
       settings.backdropOpacity,
       settings.expandMode,
+      settings.theater,
     ],
     schedule,
   );
@@ -39,10 +41,13 @@ export function installLayout() {
   }
 
   function update() {
-    const p = player();
+    const p = mobile && (location.pathname !== "/watch" || isPopup()) ? null : player();
     if (!p) {
       panels.forEach((el) => (el.style.display = "none"));
-      sizeStyle.textContent = "";
+      if (lastSize) {
+        lastSize = "";
+        sizeStyle.textContent = "";
+      }
       return;
     }
     observer.observe(p);
@@ -51,21 +56,24 @@ export function installLayout() {
       video?.videoWidth && video.videoHeight
         ? video.videoWidth / video.videoHeight
         : 16 / 9;
-    const maxHeight = Math.max(120, innerHeight - 160),
-      width =
-        settings.expandMode === "wide"
-          ? innerWidth - 32
-          : Math.min(innerWidth - 32, maxHeight * ratio),
-      height = width / ratio;
+    const availableWidth = mobile ? innerWidth : innerWidth - 32;
+    const maxHeight = Math.max(120, innerHeight - (mobile ? 74 : 160)),
+      width = settings.expandMode === "wide" || (mobile && settings.theater)
+        ? availableWidth
+        : Math.min(availableWidth, maxHeight * ratio),
+      height = mobile ? Math.min(maxHeight, width / ratio) : width / ratio;
     const size =
-      ui.large && !ui.mini && !document.fullscreenElement
+      (ui.large || (mobile && settings.theater)) && !ui.mini && !document.fullscreenElement
         ? `${width}:${height}`
         : "";
     if (size !== lastSize) {
       lastSize = size;
-      sizeStyle.textContent = size
-        ? `ytd-watch-flexy #secondary{display:none!important} ytd-watch-flexy #primary{max-width:none!important;width:100%!important} ytd-watch-flexy #columns{max-width:none!important} ytd-watch-flexy:not([theater]) #primary-inner > #player,ytd-watch-flexy:not([theater]) #player-container-outer{width:${width}px!important;height:${height}px!important;max-width:100%!important;margin-inline:auto!important} ytd-watch-flexy #player-container-inner{height:100%!important;padding-top:0!important} ytd-watch-flexy[theater] #full-bleed-container{height:${height}px!important;min-height:0!important;max-height:none!important}`
-        : "";
+      sizeStyle.textContent = size && mobile
+        ? `#player-container-id:not(:fullscreen){width:${width}px!important;left:50%!important;right:auto!important;translate:-50% 0}
+          #player-container-id:not(:fullscreen) > #player,ytm-watch .player-placeholder{height:${height}px!important;padding:0!important}`
+        : size
+          ? `ytd-watch-flexy #secondary{display:none!important} ytd-watch-flexy #primary{max-width:none!important;width:100%!important} ytd-watch-flexy #columns{max-width:none!important} ytd-watch-flexy:not([theater]) #primary-inner > #player,ytd-watch-flexy:not([theater]) #player-container-outer{width:${width}px!important;height:${height}px!important;max-width:100%!important;margin-inline:auto!important} ytd-watch-flexy #player-container-inner{height:100%!important;padding-top:0!important} ytd-watch-flexy[theater] #full-bleed-container{height:${height}px!important;min-height:0!important;max-height:none!important}`
+          : "";
       window.dispatchEvent(new Event("resize"));
     }
 

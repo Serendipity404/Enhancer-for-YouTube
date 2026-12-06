@@ -25,6 +25,7 @@ interface Options {
   data: () => unknown[];
   context: () => unknown;
   clientName?: () => number;
+  allowDesktopLiveChat?: boolean;
   frame: () => HTMLIFrameElement | null;
   preferDom: () => boolean;
   fetch: typeof fetch;
@@ -60,6 +61,7 @@ export class DanmakuSource {
   private frameElement: HTMLIFrameElement | null = null;
   private seen = new Set<string>();
   private seed = "";
+  private desktopLiveChat = false;
   private state: SourceStatus = {
     kind: "none",
     state: "loading",
@@ -129,9 +131,10 @@ export class DanmakuSource {
     path: string,
     body: Record<string, unknown>,
     signal = this.abort.signal,
+    desktop = this.desktopLiveChat,
   ) {
-    const context = this.options.context(),
-      client = record(record(context).client);
+    const context = record(this.options.context());
+    const client = record(context.client);
     if (!client.clientVersion)
       throw new Error("页面没有可用的 YouTube 客户端上下文");
     const response = await this.options.fetch(path + "?prettyPrint=false", {
@@ -140,10 +143,13 @@ export class DanmakuSource {
       signal,
       headers: {
         "Content-Type": "application/json",
-        "X-Youtube-Client-Name": String(this.options.clientName?.() || 1),
+        "X-Youtube-Client-Name": String(desktop ? 1 : this.options.clientName?.() || 1),
         "X-Youtube-Client-Version": String(client.clientVersion),
       },
-      body: JSON.stringify({ context, ...body }),
+      body: JSON.stringify({
+        context: desktop ? { ...context, client: { ...client, clientName: "WEB" } } : context,
+        ...body,
+      }),
     });
     if (!response.ok)
       throw new Error(`YouTube 读取失败（HTTP ${response.status}）`);
@@ -170,6 +176,19 @@ export class DanmakuSource {
       if (!this.active()) return;
       if (this.options.live) {
         this.seed = liveSeed(data) || "";
+        if (!this.seed && this.options.allowDesktopLiveChat) {
+          const desktopData = await this.post(
+            "/youtubei/v1/next",
+            { videoId: this.options.videoId },
+            this.abort.signal,
+            true,
+          );
+          if (!this.active()) return;
+          if (dataVideoId(desktopData) === this.options.videoId) {
+            this.seed = liveSeed(desktopData) || "";
+            this.desktopLiveChat = !!this.seed;
+          }
+        }
         this.checkTransport();
         this.monitor = setInterval(() => this.checkTransport(), 1000);
       } else await this.comments(commentSeed(data));

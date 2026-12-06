@@ -122,6 +122,40 @@ describe("观看页工具栏挂载", () => {
     expect(anchor.nextElementSibling).toBe(toolbar);
   });
 
+  it("移动观看页复用媒体元素切换视频时重置手动音量并保留工具栏", async () => {
+    runtime.dispose();
+    const route = new URL("https://m.youtube.com/watch?v=first");
+    vi.stubGlobal("location", route);
+    try {
+      const container = document.querySelector("#player-container-outer")!;
+      container.id = "player-container-id";
+      const watch = document.createElement("ytm-watch");
+      watch.innerHTML = '<div class="player-placeholder"></div>';
+      document.body.append(watch);
+      const anchor = watch.firstElementChild!;
+      p.getVideoData = () => ({ video_id: route.searchParams.get("v") });
+      runtime = startRuntime(document.body.appendChild(document.createElement("div")));
+      await refreshFrame();
+      const toolbar = anchor.nextElementSibling;
+      expect(toolbar?.id).toBe("ye-toolbar-host");
+
+      v.dispatchEvent(new Event("ye-manual-volume"));
+      v.volume = 0.2;
+      route.search = "?v=second";
+      window.dispatchEvent(new Event("popstate"));
+      await refreshFrame();
+      expect(p.querySelector("video")).toBe(v);
+      expect(anchor.nextElementSibling).toBe(toolbar);
+      expect(runtime.snapshot().videos[0]).toMatchObject({
+        id: "second",
+        manualVolume: false,
+        volume: Number(settings.volume) / 100,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it.each(["theater", "full-bleed-player"])(
     "%s 布局把工具栏放在实际的宽屏容器之后",
     async (layout) => {
@@ -144,6 +178,48 @@ describe("观看页工具栏挂载", () => {
 });
 
 describe("播放器生命周期与用户控制", () => {
+  it("画质设置、媒体加载和全屏事件各场景仅提交一次", async () => {
+    vi.stubGlobal("location", new URL("https://m.youtube.com/watch?v=first"));
+    try {
+      p.getAvailableQualityLevels = () => ["hd1080", "hd720", "medium"];
+      p.getPlaybackQuality = () => "hd720";
+      settings.qualityEnabled = true;
+      settings.quality = "hd720";
+      settings.fullscreenQuality = true;
+      settings.qualityFullscreen = "hd1080";
+      settings.restoreQuality = true;
+      v.dispatchEvent(new Event("loadedmetadata"));
+      for (const event of ["loadstart", "loadedmetadata", "loadstart", "loadedmetadata"])
+        v.dispatchEvent(new Event(event));
+      await refreshFrame();
+      expect(p.setPlaybackQualityRange.mock.calls).toEqual([["hd720", "hd720"]]);
+
+      Object.defineProperty(document, "fullscreenElement", { configurable: true, value: p });
+      document.dispatchEvent(new Event("fullscreenchange"));
+      v.dispatchEvent(new Event("loadedmetadata"));
+      await refreshFrame();
+      expect(p.setPlaybackQualityRange.mock.calls).toEqual([["hd720", "hd720"], ["hd1080", "hd1080"]]);
+
+      Reflect.deleteProperty(document, "fullscreenElement");
+      document.dispatchEvent(new Event("fullscreenchange"));
+      v.dispatchEvent(new Event("loadedmetadata"));
+      await refreshFrame();
+      expect(p.setPlaybackQualityRange.mock.calls).toEqual([["hd720", "hd720"], ["hd1080", "hd1080"], ["hd720", "hd720"]]);
+      expect(p.setPlaybackQuality).not.toHaveBeenCalled();
+
+      settings.quality = "medium";
+      v.dispatchEvent(new Event("loadedmetadata"));
+      await vi.advanceTimersByTimeAsync(6100);
+      expect(p.setPlaybackQualityRange.mock.calls).toEqual([
+        ["hd720", "hd720"], ["hd1080", "hd1080"],
+        ["hd720", "hd720"], ["medium", "medium"],
+      ]);
+    } finally {
+      Reflect.deleteProperty(document, "fullscreenElement");
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("释放运行时同时清理视频链接监听器", () => {
     settings.openVideosInNewTab = true;
     const anchor = document.createElement("a");

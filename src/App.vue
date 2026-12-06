@@ -20,8 +20,8 @@ import {
   resetSettings,
 } from "./store";
 import { groups, commands, normalize, qualities, type Field } from "./config";
-import { action, download } from "./actions";
-import { video, applyQuality } from "./player";
+import { action, download, manualVolume } from "./actions";
+import { video } from "./player";
 import { toolbarTarget } from "./runtime";
 import {
   commandIcons,
@@ -37,6 +37,34 @@ import UiField from "./components/UiField.vue";
 import css from "./ui.css?inline";
 import { resolvePalette, customColorDefaults } from "./themes";
 const themePreview = computed(() => resolvePalette(s));
+const touchControlsOpen = ref(false);
+const touchTrigger = ref<HTMLButtonElement>();
+const touchClose = ref<HTMLButtonElement>();
+const touchVolume = ref(0);
+const touchActions = [
+  ["slower", "减速"], ["faster", "加速"], ["normal", "恢复 1 倍"],
+  ["center", "居中播放器"], ["filtersPanel", "滤镜设置"],
+  ["reversePopup", "反转列表并弹出播放"],
+] as const;
+async function openTouchControls() {
+  touchVolume.value = Math.round((video()?.volume ?? 0) * 100);
+  touchControlsOpen.value = true;
+  await nextTick();
+  touchClose.value?.focus({ preventScroll: true });
+}
+function closeTouchControls(restoreFocus = true) {
+  touchControlsOpen.value = false;
+  if (restoreFocus) touchTrigger.value?.focus({ preventScroll: true });
+}
+function changeTouchVolume(delta: number) {
+  manualVolume(delta);
+  touchVolume.value = Math.round((video()?.volume ?? 0) * 100);
+}
+function setTouchVolume(event: Event) {
+  const value = Number((event.target as HTMLInputElement).value);
+  const current = video();
+  if (current) changeTouchVolume(value - current.volume * 100);
+}
 function resetThemeColors() {
   Object.assign(s, customColorDefaults);
 }
@@ -333,17 +361,6 @@ function change(f: Field, e: Event) {
   try {
     const valid = normalize({ ...s, [f.key]: value }, true);
     s[f.key] = valid[f.key];
-    if (
-      [
-        "quality",
-        "qualityPlaylist",
-        "qualityEmbed",
-        "qualityFullscreen",
-        "qualityPlaylistFullscreen",
-        "qualityEmbedFullscreen",
-      ].includes(f.key)
-    )
-      void applyQuality(String(valid[f.key]));
     error.value = "";
   } catch (e) {
     error.value = String(e);
@@ -627,8 +644,17 @@ onBeforeUnmount(() => {
             </button>
           </div>
         </div>
+        <button
+          ref="touchTrigger"
+          class="tool touch-only"
+          aria-haspopup="dialog"
+          aria-label="音量与更多播放控制"
+          @click="openTouchControls"
+        >
+          <UiIcon name="volume" />
+        </button>
         <output
-          v-else-if="showSpeed"
+          v-if="!s.speedEnabled && showSpeed"
           class="speed-value"
           data-testid="current-speed"
           aria-label="当前倍速"
@@ -1040,6 +1066,27 @@ onBeforeUnmount(() => {
         </div>
         <button class="primary" @click="ui.open = false">完成</button>
       </footer>
+    </section>
+  </div>
+  <div v-if="touchControlsOpen" class="overlay" @click.self="closeTouchControls()">
+    <section class="loop touch-controls" role="dialog" aria-label="播放控制" aria-modal="true"
+      @keydown.esc="closeTouchControls()" @keydown.tab="trapFocus">
+      <header class="loop-heading">
+        <h3>播放控制</h3>
+        <button ref="touchClose" class="icon-button" aria-label="关闭播放控制" @click="closeTouchControls()">
+          <UiIcon name="close" />
+        </button>
+      </header>
+      <label for="ye-touch-volume">音量 {{ touchVolume }}%</label>
+      <div class="touch-volume">
+        <button aria-label="降低音量" @click="changeTouchVolume(-Number(s.volumeStep))">−</button>
+        <input id="ye-touch-volume" type="range" min="0" max="100" :value="touchVolume" @input="setTouchVolume" />
+        <button aria-label="提高音量" @click="changeTouchVolume(Number(s.volumeStep))">+</button>
+      </div>
+      <div class="touch-actions">
+        <button v-for="[key, label] in touchActions" :key="key"
+          @click="closeTouchControls(key !== 'filtersPanel'); action(key)">{{ label }}</button>
+      </div>
     </section>
   </div>
   <section

@@ -12,7 +12,9 @@ import {
   setVolume,
   setSpeed,
   applyQuality,
+  cancelQuality,
   isEmbed,
+  isMobileSite,
   isPopup,
 } from "./player";
 import { action, runScript } from "./actions";
@@ -38,6 +40,9 @@ export function startRuntime(host: HTMLElement) {
   const abort = new AbortController(),
     signal = abort.signal,
     states = new Map<HTMLVideoElement, MediaState>();
+  const mobile = isMobileSite();
+  const touch = mobile || window.matchMedia?.("(pointer: coarse)").matches;
+  host.toggleAttribute("data-touch", !!touch);
   const navigation = installVideoNavigation(signal);
   const danmaku = installDanmaku(signal);
   let frame = 0;
@@ -45,7 +50,9 @@ export function startRuntime(host: HTMLElement) {
     scheduled = false,
     right = false;
   // Snapshot only when taking control; native-mode site changes remain untouched.
+  const themeAttribute = mobile ? "darker-dark-theme" : "dark";
   let themeSnapshot: boolean | null = null;
+  let lastDescriptionVideo = "";
   let qualityBeforeFullscreen = "auto";
   const sortedComments = new WeakSet<Element>();
   let miniPlayer: HTMLElement | null = null,
@@ -78,6 +85,7 @@ export function startRuntime(host: HTMLElement) {
   const framedEmbed = window.parent !== window && isEmbed() && !isPopup();
   toolbar.id = "ye-toolbar-host";
   toolbar.toggleAttribute("data-embed", framedEmbed);
+  toolbar.toggleAttribute("data-touch", !!touch);
   let embedPointerTimer: ReturnType<typeof setTimeout> | undefined;
   if (framedEmbed) {
     const hideEmbedToolbar = () => {
@@ -114,6 +122,8 @@ export function startRuntime(host: HTMLElement) {
     capture: true,
     signal,
   });
+  let miniRoot: HTMLElement | null = null;
+  const miniHeaderHeight = mobile ? 44 : 24;
   const mini = document.createElement("div");
   mini.id = "ye-mini";
   mini.style.cssText =
@@ -121,12 +131,13 @@ export function startRuntime(host: HTMLElement) {
   const miniHandle = document.createElement("div");
   miniHandle.textContent = "拖动小窗";
   miniHandle.style.cssText =
-    "height:24px;background:#202027;color:#fff;cursor:move;font:12px system-ui;padding:4px;box-sizing:border-box;";
+    `height:${miniHeaderHeight}px;background:#202027;color:#fff;cursor:move;touch-action:none;font:12px system-ui;padding:4px;box-sizing:border-box;`;
   const miniClose = document.createElement("button");
   miniClose.textContent = "×";
   miniClose.title = "关闭小窗";
+  miniClose.setAttribute("aria-label", "关闭小窗");
   miniClose.style.cssText =
-    "float:right;background:transparent;color:#fff;border:0;cursor:pointer";
+    `float:right;background:transparent;color:#fff;border:0;cursor:pointer;min-width:${miniHeaderHeight - 8}px;min-height:${miniHeaderHeight - 8}px`;
   miniHandle.append(miniClose);
   mini.append(miniHandle);
   document.documentElement.append(mini);
@@ -164,23 +175,22 @@ export function startRuntime(host: HTMLElement) {
     },
     { signal },
   );
-  miniHandle.addEventListener(
-    "pointerup",
-    () => {
-      drag = undefined;
-    },
-    { signal },
-  );
+  for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
+    miniHandle.addEventListener(event, () => { drag = undefined; }, { signal });
   function restoreMini() {
-    if (miniPlayer) {
+    if (miniPlayer && miniRoot) {
       if (miniParent?.isConnected)
         miniParent.insertBefore(
-          miniPlayer,
+          miniRoot,
           miniNext?.parentNode === miniParent ? miniNext : null,
         );
-      miniPlayer.style.cssText = miniStyle;
+      else miniRoot.remove();
+      miniRoot.style.cssText = miniStyle;
       miniPlayer.removeAttribute("data-ye-mini");
       miniPlayer = null;
+      miniRoot = null;
+      miniParent = null;
+      miniNext = null;
       window.dispatchEvent(new Event("resize"));
     }
     mini.style.display = "none";
@@ -190,6 +200,8 @@ export function startRuntime(host: HTMLElement) {
     const p = player();
     if (
       !p ||
+      !innerWidth ||
+      !innerHeight ||
       isEmbed() ||
       !location.pathname.startsWith("/watch") ||
       document.fullscreenElement ||
@@ -199,31 +211,37 @@ export function startRuntime(host: HTMLElement) {
       restoreMini();
       return;
     }
-    const outer =
-      document.querySelector("#player-container-outer") ??
-      document.querySelector("#player");
+    const outer = mobile
+      ? document.querySelector("ytm-watch .player-placeholder")
+      : document.querySelector("#player-container-outer") ??
+        document.querySelector("#player");
     if (!outer) return;
     const rect = outer.getBoundingClientRect();
-    if (rect.bottom >= 0) {
+    if (rect.height <= 0 || rect.bottom >= 0) {
       restoreMini();
       return;
     }
     if (!miniPlayer) {
       miniPlayer = p;
-      miniParent = p.parentElement;
-      miniNext = p.nextSibling;
-      miniStyle = p.style.cssText;
-      mini.append(p);
+      miniRoot = mobile ? p.closest<HTMLElement>("#player-container-id") ?? p : p;
+      miniParent = miniRoot.parentElement;
+      miniNext = miniRoot.nextSibling;
+      miniStyle = miniRoot.style.cssText;
+      mini.append(miniRoot);
       p.setAttribute("data-ye-mini", "");
-      p.style.cssText =
-        "width:100%!important;height:calc(100% - 24px)!important;position:relative!important";
+      miniRoot.style.cssText =
+        `width:100%!important;height:calc(100% - ${miniHeaderHeight}px)!important;position:relative!important;${mobile ? "inset:auto!important;" : ""}`;
       mini.style.cssText += "display:block;";
       ui.mini = true;
       window.dispatchEvent(new Event("resize"));
     }
     const [width, height] = String(s.miniSize).split("x").map(Number);
-    mini.style.width = `${Math.min(width, innerWidth - 24)}px`;
-    mini.style.height = `${Math.min(height, innerHeight - 70) + 24}px`;
+    const visibleWidth = Math.min(width, innerWidth - (mobile ? 40 : 24));
+    const visibleHeight = mobile
+      ? Math.min((height * visibleWidth) / width, innerHeight - 100)
+      : Math.min(height, innerHeight - 70);
+    mini.style.width = `${visibleWidth}px`;
+    mini.style.height = `${visibleHeight + miniHeaderHeight}px`;
     if (!drag && !mini.dataset.dragged) {
       const [vertical, horizontal] = String(s.miniPosition).split("-");
       mini.style.top = vertical === "top" ? "80px" : "auto";
@@ -232,7 +250,7 @@ export function startRuntime(host: HTMLElement) {
         horizontal === "left"
           ? "20px"
           : horizontal === "center"
-            ? `${Math.max(12, (innerWidth - width) / 2)}px`
+            ? `${Math.max(12, (innerWidth - visibleWidth) / 2)}px`
             : "auto";
       mini.style.right = horizontal === "right" ? "20px" : "auto";
     }
@@ -280,7 +298,7 @@ export function startRuntime(host: HTMLElement) {
     }
     volume(v, state);
     if (s.speedEnabled && !state.manualSpeed) setSpeed(v, Number(s.speed));
-    if (s.qualityEnabled) applyQuality();
+    if (s.qualityEnabled && v === video()) void applyQuality();
     if (state.attempts === 0) {
       state.attempts++;
       for (const delay of [100, 500, 1500, 3000, 6000]) {
@@ -288,7 +306,6 @@ export function startRuntime(host: HTMLElement) {
           state.timers.delete(t);
           if (v.isConnected && !state.manualVolume) volume(v, state);
           if (v.isConnected && delay <= 1500) applyPreviewMute(v);
-          if (v.isConnected && s.qualityEnabled) applyQuality();
           if (delay === 6000) state.initializing = false;
         }, delay);
         state.timers.add(t);
@@ -399,8 +416,8 @@ export function startRuntime(host: HTMLElement) {
       timers: new Set(),
     };
     states.set(v, state);
-    if (framedEmbed) {
-      for (const event of ["play", "pause", "ended", "emptied"])
+    if (framedEmbed || mobile) {
+      for (const event of ["play", "pause", "ended", "emptied", "loadedmetadata"])
         v.addEventListener(event, schedule, opts);
     }
     applyPreviewMute(v);
@@ -445,7 +462,7 @@ export function startRuntime(host: HTMLElement) {
           s.volumeEnabled &&
           !state.manualVolume &&
           !state.applying &&
-          state.initializing &&
+          (state.initializing || mobile) &&
           Math.abs(v.volume - Number(s.volume) / 100) > 0.001
         )
           volume(v, state);
@@ -559,6 +576,9 @@ export function startRuntime(host: HTMLElement) {
   );
   function watchToolbarAnchor(origin: HTMLElement | null) {
     if (!origin) return null;
+    if (mobile) return origin.closest("#player-container-id")
+      ? document.querySelector<HTMLElement>("ytm-watch .player-placeholder")
+      : null;
     const watch = origin.closest("ytd-watch-flexy");
     if (!watch) return null;
     const usesFullBleed =
@@ -573,10 +593,12 @@ export function startRuntime(host: HTMLElement) {
   function refresh() {
     scheduled = false;
     if (disposed) return;
-    if (s.convertShorts && location.pathname.startsWith("/shorts/")) {
-      location.replace(
-        "/watch?v=" + encodeURIComponent(location.pathname.split("/")[2]),
-      );
+    const shortsId = /^\/shorts\/([A-Za-z0-9_-]+)\/?$/.exec(location.pathname)?.[1];
+    if (s.convertShorts && shortsId) {
+      const url = new URL(location.href);
+      url.pathname = "/watch";
+      url.searchParams.set("v", shortsId);
+      location.replace(url);
       return;
     }
     document.querySelectorAll("video").forEach((v) => {
@@ -598,13 +620,14 @@ export function startRuntime(host: HTMLElement) {
         states.delete(v);
       }
     const params = new URL(location.href).searchParams;
-    const route =
-      location.pathname +
-      (location.pathname === "/watch"
-        ? "?v=" + params.get("v")
-        : location.pathname === "/results"
-          ? "?search_query=" + params.get("search_query")
-          : "");
+    const route = mobile
+      ? location.pathname + location.search
+      : location.pathname +
+        (location.pathname === "/watch"
+          ? "?v=" + params.get("v")
+          : location.pathname === "/results"
+            ? "?search_query=" + params.get("search_query")
+            : "");
     if (route !== lastRoute) {
       lastRoute = route;
       ui.cinema = !!s.autoCinema;
@@ -615,15 +638,14 @@ export function startRuntime(host: HTMLElement) {
       ui.abLoop = false;
       ui.playlistReversed = false;
       restoreMini();
-      if (s.convertShorts && location.pathname.startsWith("/shorts/")) {
-        location.replace(
-          "/watch?v=" + encodeURIComponent(location.pathname.split("/")[2]),
-        );
-        return;
-      }
       for (const [v, state] of states) init(v, state, true);
     }
-    const p = player();
+    const activeVideo = mobile ? video() : null;
+    const p = mobile ? (activeVideo && player(activeVideo)) : player();
+    if (mobile && activeVideo) {
+      const state = states.get(activeVideo);
+      if (state && state.id !== identity(activeVideo)) init(activeVideo, state);
+    }
     if (isPopup() && p?.loadPlaylist) {
       const raw = sessionStorage.getItem("ye-popup-queue");
       if (raw) {
@@ -652,7 +674,7 @@ export function startRuntime(host: HTMLElement) {
     }
     const watchAnchor =
       ordinaryWatch && p
-        ? watchToolbarAnchor(p === miniPlayer ? miniParent : p)
+        ? watchToolbarAnchor(p === miniPlayer && !mobile ? miniParent : p)
         : null;
     if (watchAnchor !== observedWatchAnchor) {
       if (observedWatchAnchor)
@@ -667,8 +689,15 @@ export function startRuntime(host: HTMLElement) {
           !!watchAnchor.closest("[hidden]") ||
           watchAnchor.checkVisibility?.() === false));
     if (p && !waitingForWatch) {
-      const place = fullscreen || embed ? "inside" : String(s.toolbarPlace);
+      const shorts = mobile && location.pathname.startsWith("/shorts/");
+      const shortViewport = mobile && ordinaryWatch && p.getBoundingClientRect().height + 100 > innerHeight;
+      const place = fullscreen || embed || (mobile && p === miniPlayer)
+        ? "inside"
+        : (shorts || shortViewport) && s.toolbarPlace === "below"
+          ? "fixed"
+          : String(s.toolbarPlace);
       toolbar.dataset.place = place;
+      toolbar.toggleAttribute("data-short-viewport", shortViewport && place === "fixed");
       if (framedEmbed) {
         const container = document.fullscreenElement ?? document.body;
         if (toolbar.parentNode !== container) container.append(toolbar);
@@ -681,13 +710,17 @@ export function startRuntime(host: HTMLElement) {
         if (!s.controlsVisible && !hideOnPointerLeave)
           toolbar.style.opacity = ".25";
       } else if (place === "inside") {
-        if (toolbar.parentNode !== p) p.append(toolbar);
-        toolbar.style.cssText = `position:absolute;bottom:55px;left:0;right:0;z-index:60;pointer-events:auto;${s.controlsVisible ? "" : "opacity:.25;"}`;
+        const parent = fullscreen ?? p;
+        if (toolbar.parentNode !== parent) parent.append(toolbar);
+        const bottom = touch && !framedEmbed ? "74px" : "55px";
+        toolbar.style.cssText = `position:absolute;bottom:${bottom};left:0;right:0;z-index:60;pointer-events:${touch ? "none" : "auto"};${s.controlsVisible || touch ? "" : "opacity:.25;"}`;
       } else if (place === "fixed") {
         if (toolbar.parentNode !== document.documentElement)
           document.documentElement.append(toolbar);
-        toolbar.style.cssText =
-          "position:fixed;bottom:0;left:0;right:0;z-index:2201";
+        const nav = mobile ? document.querySelector("ytm-pivot-bar-renderer")?.getBoundingClientRect() : null;
+        const inset = nav && nav.top < innerHeight && nav.bottom >= innerHeight - 2
+          ? innerHeight - nav.top : 0;
+        toolbar.style.cssText = `position:fixed;bottom:max(${inset}px,env(safe-area-inset-bottom));left:0;right:0;z-index:2201;pointer-events:${touch ? "none" : "auto"}`;
       } else {
         const outer =
           watchAnchor ??
@@ -707,29 +740,51 @@ export function startRuntime(host: HTMLElement) {
     if (ui.cinema) p?.setAttribute("data-ye-cinema", "");
     else p?.removeAttribute("data-ye-cinema");
     if (s.themeMode !== "native") {
-      themeSnapshot ??= document.documentElement.hasAttribute("dark");
+      themeSnapshot ??= document.documentElement.hasAttribute(themeAttribute);
       const dark = themeIsDark(s);
-      if (document.documentElement.hasAttribute("dark") !== dark)
-        document.documentElement.toggleAttribute("dark", dark);
+      if (document.documentElement.hasAttribute(themeAttribute) !== dark)
+        document.documentElement.toggleAttribute(themeAttribute, dark);
     } else if (themeSnapshot !== null) {
-      document.documentElement.toggleAttribute("dark", themeSnapshot);
+      document.documentElement.toggleAttribute(themeAttribute, themeSnapshot);
       themeSnapshot = null;
     }
+    host.toggleAttribute("data-dark", document.documentElement.hasAttribute(themeAttribute));
+    toolbar.toggleAttribute("data-dark", host.hasAttribute("data-dark"));
     if (s.disableAutoplay) {
-      const toggle = p?.querySelector<HTMLElement>(
-        '.ytp-autonav-toggle-button[aria-checked="true"]',
-      );
+      const toggle = mobile
+        ? p?.closest("#player-container-id")?.querySelector<HTMLElement>(
+            'player-autonav-toggle button[aria-pressed="true"]',
+          )
+        : p?.querySelector<HTMLElement>('.ytp-autonav-toggle-button[aria-checked="true"]');
       toggle?.click();
     }
-    if (s.expandDescription)
+    if (s.expandDescription && mobile && ordinaryWatch) {
+      const id = p?.getVideoData?.()?.video_id;
+      const trigger = document.querySelector<HTMLElement>(
+        'ytm-watch yt-video-metadata-view-model[aria-haspopup="dialog"]',
+      );
+      if (trigger && id && id === params.get("v") && id !== lastDescriptionVideo) {
+        lastDescriptionVideo = id;
+        trigger.click();
+      }
+    } else if (s.expandDescription && !mobile)
       document
         .querySelector<HTMLButtonElement>(
           "ytd-watch-metadata #description:not([is-expanded]) #expand",
         )
         ?.click();
     if (s.newestComments) {
+      if (mobile) {
+        const newest = [...document.querySelectorAll<HTMLButtonElement>(
+          '.engagement-panel-comments-section button[aria-pressed="false"],.engagement-panel-comments-section button[aria-selected="false"]',
+        )].find((button) => /^(newest|最新|最新留言|最新评论)$/i.test(button.textContent?.trim() ?? ""));
+        if (newest && !sortedComments.has(newest)) {
+          sortedComments.add(newest);
+          newest.click();
+        }
+      }
       for (const sort of document.querySelectorAll(
-        "ytd-comments yt-sort-filter-sub-menu-renderer,ytd-comments ytd-sort-filter-sub-menu-renderer",
+        "ytd-comments yt-sort-filter-sub-menu-renderer,ytd-comments ytd-sort-filter-sub-menu-renderer,ytm-engagement-panel-section-list-renderer ytm-sort-filter-sub-menu-renderer",
       )) {
         const menu = sort.querySelector("yt-dropdown-menu") as any;
         const items = menu?.data ?? (sort as any).data?.subMenuItems;
@@ -775,7 +830,7 @@ export function startRuntime(host: HTMLElement) {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["dark", "hidden", "theater", "full-bleed-player"],
+    attributeFilter: [themeAttribute, "hidden", "theater", "full-bleed-player"],
   });
   const stopWatch = watch(
     s,
@@ -832,9 +887,14 @@ export function startRuntime(host: HTMLElement) {
     },
   );
   const stopQuality = watch(
-    () => [s.qualityEnabled, s.quality, s.qualityPlaylist, s.qualityEmbed],
+    () => [
+      s.qualityEnabled, s.quality, s.qualityPlaylist, s.qualityEmbed,
+      s.fullscreenQuality, s.qualityFullscreen, s.qualityPlaylistFullscreen,
+      s.qualityEmbedFullscreen,
+    ],
     () => {
-      if (s.qualityEnabled) applyQuality();
+      if (s.qualityEnabled) void applyQuality();
+      else cancelQuality();
     },
   );
   const stopAudio = watch(
@@ -875,19 +935,41 @@ export function startRuntime(host: HTMLElement) {
     },
     { signal },
   );
+  if (mobile) {
+    window.addEventListener("popstate", schedule, { signal });
+    (window as Window & { navigation?: EventTarget }).navigation?.addEventListener(
+      "currententrychange",
+      schedule,
+      { signal },
+    );
+  }
+  if (touch && window.visualViewport) {
+    const viewport = window.visualViewport;
+    const updateViewport = () => {
+      if (viewport.height <= 0) return;
+      host.style.setProperty("--ye-vv-height", `${viewport.height}px`);
+      host.style.setProperty("--ye-vv-top", `${viewport.offsetTop}px`);
+    };
+    updateViewport();
+    viewport.addEventListener("resize", updateViewport, { signal });
+    viewport.addEventListener("scroll", updateViewport, { signal });
+  }
   window.addEventListener("scroll", layoutMini, { signal, passive: true });
-  window.addEventListener("resize", layoutMini, { signal });
+  window.addEventListener("resize", () => { layoutMini(); schedule(); }, { signal });
   document.addEventListener(
     "fullscreenchange",
     () => {
       restoreMini();
       const full = !!document.fullscreenElement;
       (document.fullscreenElement ?? document.documentElement).append(host);
-      if (full && !lastFullscreen)
+      if (full && !lastFullscreen) {
         qualityBeforeFullscreen = player()?.getPlaybackQuality?.() ?? "auto";
-      if (s.qualityEnabled && full && s.fullscreenQuality) applyQuality();
-      if (!full && lastFullscreen && s.restoreQuality)
-        applyQuality(qualityBeforeFullscreen);
+        if (s.qualityEnabled && s.fullscreenQuality) void applyQuality();
+      }
+      if (!full && lastFullscreen) {
+        if (s.restoreQuality) void applyQuality(qualityBeforeFullscreen);
+        else if (s.qualityEnabled && s.fullscreenQuality) cancelQuality();
+      }
       lastFullscreen = full;
       schedule();
     },
@@ -1076,6 +1158,7 @@ export function startRuntime(host: HTMLElement) {
       stopMini();
       stopAutoLayout();
       stopQuality();
+      cancelQuality();
       stopAudio();
       stopUi();
       GM_removeValueChangeListener(listener);
@@ -1098,7 +1181,7 @@ export function startRuntime(host: HTMLElement) {
         .querySelectorAll("[data-ye-cinema]")
         .forEach((el) => el.removeAttribute("data-ye-cinema"));
       if (themeSnapshot !== null)
-        document.documentElement.toggleAttribute("dark", themeSnapshot);
+        document.documentElement.toggleAttribute(themeAttribute, themeSnapshot);
     },
   };
 }

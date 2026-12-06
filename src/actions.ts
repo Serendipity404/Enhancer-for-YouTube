@@ -1,6 +1,6 @@
 import { unsafeWindow } from "$";
 import { settings, ui, notify, type FeedbackPlace } from "./store";
-import { video, player, setSpeed, setVolume, applyQuality } from "./player";
+import { video, player, setSpeed, setVolume, applyQuality, isMobileSite } from "./player";
 import { updateBoost } from "./audio";
 export function download(text: string | Blob, name: string) {
   const url = URL.createObjectURL(
@@ -46,6 +46,25 @@ export function runScript(place: FeedbackPlace = "toolbar") {
   }
 }
 
+function playlistQueue(p: ReturnType<typeof player>) {
+  const native = p?.getPlaylist?.();
+  if (native?.length) return { ids: native, index: p?.getPlaylistIndex?.() ?? 0 };
+  if (!isMobileSite()) return null;
+  const route = new URL(location.href);
+  const list = route.searchParams.get("list");
+  if (!list) return null;
+  const ids = [...document.querySelectorAll("ytm-playlist-panel-video-renderer")]
+    .flatMap((row) => {
+      const link = row.querySelector<HTMLAnchorElement>("a[href]");
+      if (!link) return [];
+      const url = new URL(link.href);
+      const id = url.searchParams.get("v");
+      return url.searchParams.get("list") === list && id ? [id] : [];
+    });
+  const index = ids.indexOf(p?.getVideoData?.()?.video_id ?? route.searchParams.get("v") ?? "");
+  return index >= 0 ? { ids, index } : null;
+}
+
 function popup() {
   const v = video(),
     p = player(v);
@@ -57,21 +76,27 @@ function popup() {
     return;
   }
   const [width, height] = String(settings.popupSize).split("x");
-  const url = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}&t=${Math.floor(v?.currentTime ?? 0)}s&ye-popup=1`;
+  const origin = isMobileSite() ? location.origin : "https://www.youtube.com";
+  const url = new URL("/watch", origin);
+  url.searchParams.set("v", id);
+  url.searchParams.set("t", `${Math.floor(v?.currentTime ?? 0)}s`);
+  url.searchParams.set("ye-popup", "1");
+  const list = new URL(location.href).searchParams.get("list");
+  if (list) url.searchParams.set("list", list);
   const w = window.open(
     url,
     "youtube-enhancer-popup",
     `popup=yes,width=${width},height=${height}`,
   );
   if (w) {
-    const queue = p?.getPlaylist?.();
-    if (queue?.length) {
+    const queue = playlistQueue(p);
+    if (queue) {
       try {
         w.sessionStorage.setItem(
           "ye-popup-queue",
           JSON.stringify({
-            playlist: queue,
-            index: p?.getPlaylistIndex?.() ?? 0,
+            playlist: queue.ids,
+            index: queue.index,
             startSeconds: v?.currentTime ?? 0,
           }),
         );
@@ -81,17 +106,19 @@ function popup() {
   } else notify("弹出窗口被浏览器拦截，请允许此站点弹出窗口", "error", "toast");
 }
 export function reversePlaylist() {
-  const p = player(),
-    ids = p?.getPlaylist?.();
-  if (!p || !ids?.length) {
+  const v = video();
+  const p = player(v);
+  const queue = playlistQueue(p);
+  if (!p || !queue) {
     notify("请先打开播放列表中的视频", "error", "toast");
     return;
   }
-  const reversed = [...ids].reverse(),
-    index = ids.length - 1 - (p.getPlaylistIndex?.() ?? 0),
-    start = p.getCurrentTime?.() ?? 0;
-  if (p.loadPlaylist) {
-    p.loadPlaylist({ playlist: reversed, index, startSeconds: start });
+  const { ids, index } = queue;
+  const reversed = [...ids].reverse();
+  const start = p.getCurrentTime?.() ?? v?.currentTime ?? 0;
+  const load = isMobileSite() && v?.paused && p.cuePlaylist ? p.cuePlaylist : p.loadPlaylist;
+  if (load) {
+    load.call(p, { playlist: reversed, index: ids.length - 1 - index, startSeconds: start });
     ui.playlistReversed = !ui.playlistReversed;
     const panel = document.querySelector("ytd-playlist-panel-renderer") as any;
     const contents = panel?.data?.contents;
@@ -229,6 +256,10 @@ export async function action(name: string, place: FeedbackPlace = "toolbar") {
       popup();
       break;
     case "pip":
+      if (typeof v.requestPictureInPicture !== "function") {
+        notify("当前浏览器未向网页开放原生画中画，可在设置中启用滚动小窗", "info", "toast");
+        break;
+      }
       try {
         if (document.pictureInPictureElement)
           await document.exitPictureInPicture();

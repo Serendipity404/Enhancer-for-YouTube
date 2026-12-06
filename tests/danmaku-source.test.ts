@@ -81,6 +81,26 @@ describe("评论与直播来源生命周期", () => {
     });
     expect(x.messages.mock.calls[0][0][0].id).toBe("new");
   });
+  it("移动直播没有原生种子时用站点桌面客户端获取并轮询", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(response(watchData("one", true)))
+      .mockResolvedValueOnce(response(chatPage([])));
+    const x = setup({
+      live: true,
+      allowDesktopLiveChat: true,
+      context: () => ({ client: { clientName: "MWEB", clientVersion: "test" } }),
+      clientName: () => 2,
+      fetch: fetcher,
+    });
+    await x.source.start();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher.mock.calls[0][0]).toContain("/next");
+    expect(fetcher.mock.calls[1][0]).toContain("/live_chat/get_live_chat");
+    for (const [, request] of fetcher.mock.calls) {
+      expect(request.headers["X-Youtube-Client-Name"]).toBe("1");
+      expect(JSON.parse(request.body).context.client.clientName).toBe("WEB");
+    }
+  });
   it("服务端返回其他视频时拒绝继续", async () => {
     const x = setup({
       data: () => [],

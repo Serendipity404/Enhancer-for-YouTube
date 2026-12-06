@@ -24,6 +24,21 @@ describe("弹幕数据安全解析", () => {
     expect(commentSeed(d)).toBe("seed-one");
     expect(parseComments(commentPage(["a"], "top-next")).next).toBe("top-next");
   });
+  it("移动站从评论面板种子读取主评论及下一页", () => {
+    const targetId = "engagement-panel-comments-section";
+    const watch = { engagementPanels: [{
+      engagementPanelSectionListRenderer: { content: { sectionListRenderer: {
+        contents: [{ itemSectionRenderer: { targetId, contents: [continuation("mobile-seed")] } }],
+      } } },
+    }] };
+    expect(commentSeed(watch)).toBe("mobile-seed");
+    const page = commentPage(["mobile-comment"], "mobile-next");
+    page.onResponseReceivedEndpoints[0].reloadContinuationItemsCommand.targetId = targetId;
+    expect(parseComments(page)).toEqual({
+      messages: [{ id: "mobile-comment", text: "text-mobile-comment" }],
+      next: "mobile-next",
+    });
+  });
   it("按 commentKey 和 commentId 关联当前主线程的现代实体", () => {
     const d = commentPage(["a", "b"]);
     d.frameworkUpdates.entityBatchUpdate.mutations.reverse();

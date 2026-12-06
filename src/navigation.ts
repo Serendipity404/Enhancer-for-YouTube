@@ -57,7 +57,7 @@ function videoLink(
     return { reason: "control" };
   try {
     const url = new URL(anchor.href);
-    if (url.origin !== "https://www.youtube.com")
+    if (url.origin !== "https://www.youtube.com" && url.origin !== "https://m.youtube.com")
       return { reason: "not-video" };
     const id = url.searchParams.get("v");
     if (

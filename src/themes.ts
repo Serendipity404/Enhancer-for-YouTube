@@ -172,11 +172,11 @@ export function themeCss(s: ThemeSettings): string {
     .map(([key, value]) => `--yt-spec-${key}:${value}!important`)
     .join(";");
   return `html{color-scheme:${themeIsDark(s) ? "dark" : "light"};${vars};background:${p.background}!important;color:${p.textColor}!important}
-ytd-app,ytd-page-manager,ytd-masthead,#background.ytd-masthead,ytd-mini-guide-renderer,ytd-guide-renderer,tp-yt-app-drawer #contentContainer{background:${p.background}!important;color:${p.textColor}!important}
-ytd-menu-popup-renderer,tp-yt-paper-dialog,yt-confirm-dialog-renderer,ytd-multi-page-menu-renderer,yt-sheet-view-model{background:${p.surface}!important;color:${p.textColor}!important;box-shadow:0 8px 30px ${p.shadowColor}8a}
+ytd-app,ytd-page-manager,ytd-masthead,#background.ytd-masthead,ytd-mini-guide-renderer,ytd-guide-renderer,tp-yt-app-drawer #contentContainer,ytm-app,ytm-mobile-topbar-renderer,ytm-watch,ytm-browse,ytm-search{background:${p.background}!important;color:${p.textColor}!important}
+ytd-menu-popup-renderer,tp-yt-paper-dialog,yt-confirm-dialog-renderer,ytd-multi-page-menu-renderer,yt-sheet-view-model,ytm-engagement-panel-section-list-renderer,.ytSpecBottomSheetLayoutBottomSheetContent{background:${p.surface}!important;color:${p.textColor}!important;box-shadow:0 8px 30px ${p.shadowColor}8a}
 ytd-searchbox #container,yt-searchbox #center-group{background:${p.surface}!important;color:${p.textColor}!important}
 ytd-searchbox input,yt-searchbox input,tp-yt-paper-input input,yt-formatted-string[contenteditable]{color:${p.textColor}!important;caret-color:${p.accent}!important}
 ytd-guide-entry-renderer:hover,ytd-mini-guide-entry-renderer:hover{background:${p.hoverColor}!important}
-ytd-comments,ytd-comment-thread-renderer,ytd-rich-item-renderer{color:${p.textColor}!important}
+ytd-comments,ytd-comment-thread-renderer,ytd-rich-item-renderer,ytm-comment-thread-renderer,ytm-rich-item-renderer{color:${p.textColor}!important}
 .ytp-play-progress,.ytp-scrubber-button,.ytp-volume-slider-handle{background:${p.accent}!important}`;
 }
