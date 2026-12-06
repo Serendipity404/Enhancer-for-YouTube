@@ -86,6 +86,10 @@ export function startRuntime(host: HTMLElement) {
   toolbar.id = "ye-toolbar-host";
   toolbar.toggleAttribute("data-embed", framedEmbed);
   toolbar.toggleAttribute("data-touch", !!touch);
+  const toolbarSpacer = document.createElement("div");
+  toolbarSpacer.id = "ye-toolbar-spacer";
+  toolbarSpacer.style.cssText =
+    "display:block;height:0;pointer-events:none";
   let embedPointerTimer: ReturnType<typeof setTimeout> | undefined;
   if (framedEmbed) {
     const hideEmbedToolbar = () => {
@@ -193,6 +197,16 @@ export function startRuntime(host: HTMLElement) {
       miniNext = null;
       window.dispatchEvent(new Event("resize"));
     }
+    if (toolbar.parentElement === mini) {
+      const anchor = mobile
+        ? document.querySelector<HTMLElement>("ytm-watch .player-placeholder")
+        : null;
+      if (toolbarSpacer.isConnected) toolbarSpacer.replaceWith(toolbar);
+      else if (anchor) anchor.after(toolbar);
+      else document.documentElement.append(toolbar);
+      toolbar.style.cssText = "position:relative;z-index:100";
+    }
+    toolbarSpacer.remove();
     mini.style.display = "none";
     ui.mini = false;
   }
@@ -217,7 +231,9 @@ export function startRuntime(host: HTMLElement) {
         document.querySelector("#player");
     if (!outer) return;
     const rect = outer.getBoundingClientRect();
-    if (rect.height <= 0 || rect.bottom >= 0) {
+    // Keep the mini engaged until the original player is clearly back in
+    // view; avoids toggling on a few pixels of scroll jitter.
+    if (rect.height <= 0 || rect.bottom >= (miniPlayer ? 24 : 0)) {
       restoreMini();
       return;
     }
@@ -240,8 +256,17 @@ export function startRuntime(host: HTMLElement) {
     const visibleHeight = mobile
       ? Math.min((height * visibleWidth) / width, innerHeight - 100)
       : Math.min(height, innerHeight - 70);
+    const toolbarHeight =
+      toolbar.parentElement === mini && !toolbar.hidden
+        ? toolbar.getBoundingClientRect().height
+        : 0;
     mini.style.width = `${visibleWidth}px`;
-    mini.style.height = `${visibleHeight + miniHeaderHeight}px`;
+    mini.style.height = `${visibleHeight + miniHeaderHeight + toolbarHeight}px`;
+    miniRoot?.style.setProperty(
+      "height",
+      `calc(100% - ${miniHeaderHeight + toolbarHeight}px)`,
+      "important",
+    );
     if (!drag && !mini.dataset.dragged) {
       const [vertical, horizontal] = String(s.miniPosition).split("-");
       mini.style.top = vertical === "top" ? "80px" : "auto";
@@ -254,6 +279,26 @@ export function startRuntime(host: HTMLElement) {
             : "auto";
       mini.style.right = horizontal === "right" ? "20px" : "auto";
     }
+  }
+  function toolbarShift(p: HTMLElement) {
+    const current = parseFloat(toolbar.style.top) || 0;
+    const flowTop = toolbar.getBoundingClientRect().top - current;
+    return Math.max(0, Math.round(p.getBoundingClientRect().bottom - flowTop));
+  }
+  let pinFrame = 0;
+  function schedulePin() {
+    if (pinFrame) return;
+    pinFrame = requestAnimationFrame(() => {
+      pinFrame = 0;
+      if (!mobile || toolbar.hidden || toolbar.dataset.place !== "below")
+        return;
+      if (miniPlayer) return;
+      const p = player();
+      if (!p) return;
+      const shift = toolbarShift(p);
+      if (shift !== (parseFloat(toolbar.style.top) || 0))
+        toolbar.style.top = `${shift}px`;
+    });
   }
   miniHandle.addEventListener(
     "pointermove",
@@ -688,15 +733,26 @@ export function startRuntime(host: HTMLElement) {
         (!watchAnchor ||
           !!watchAnchor.closest("[hidden]") ||
           watchAnchor.checkVisibility?.() === false));
+    const hideToolbar = !s.toolbar || !p || waitingForWatch;
+    if (toolbar.hidden !== hideToolbar) toolbar.hidden = hideToolbar;
     if (p && !waitingForWatch) {
       const shorts = mobile && location.pathname.startsWith("/shorts/");
       const shortViewport = mobile && ordinaryWatch && p.getBoundingClientRect().height + 100 > innerHeight;
-      const place = fullscreen || embed || (mobile && p === miniPlayer)
+      const place = fullscreen || embed
         ? "inside"
-        : (shorts || shortViewport) && s.toolbarPlace === "below"
-          ? "fixed"
-          : String(s.toolbarPlace);
+        : mobile && p === miniPlayer
+          ? "mini"
+          : (shorts || shortViewport) && s.toolbarPlace === "below"
+            ? "fixed"
+            : String(s.toolbarPlace);
+      // Measure the flow height before data-place switches the dock to the
+      // compact mini layout; the spacer must keep the original flow space.
+      const miniFlowHeight =
+        place === "mini" && toolbar.parentNode !== mini && !toolbar.hidden
+          ? toolbar.getBoundingClientRect().height
+          : 0;
       toolbar.dataset.place = place;
+      if (place !== "mini" && toolbarSpacer.isConnected) toolbarSpacer.remove();
       toolbar.toggleAttribute("data-short-viewport", shortViewport && place === "fixed");
       if (framedEmbed) {
         const container = document.fullscreenElement ?? document.body;
@@ -721,6 +777,15 @@ export function startRuntime(host: HTMLElement) {
         const inset = nav && nav.top < innerHeight && nav.bottom >= innerHeight - 2
           ? innerHeight - nav.top : 0;
         toolbar.style.cssText = `position:fixed;bottom:max(${inset}px,env(safe-area-inset-bottom));left:0;right:0;z-index:2201;pointer-events:${touch ? "none" : "auto"}`;
+      } else if (place === "mini") {
+        if (toolbar.parentNode !== mini) {
+          if (getComputedStyle(toolbar).position === "relative") {
+            toolbarSpacer.style.height = `${miniFlowHeight}px`;
+            if (toolbar.parentNode) toolbar.before(toolbarSpacer);
+          }
+          mini.append(toolbar);
+        }
+        toolbar.style.cssText = "position:relative;z-index:100";
       } else {
         const outer =
           watchAnchor ??
@@ -728,11 +793,13 @@ export function startRuntime(host: HTMLElement) {
           document.querySelector("#player-container-outer") ??
           p.parentElement;
         if (outer && toolbar.previousSibling !== outer) outer.after(toolbar);
-        toolbar.style.cssText = "position:relative;z-index:100";
+        // Mobile YouTube pins the player; keep the toolbar below its visible
+        // edge instead of letting the flow position slide over the video.
+        const shift =
+          mobile && !toolbar.hidden ? toolbarShift(p) : 0;
+        toolbar.style.cssText = `position:relative;top:${shift}px;z-index:100`;
       }
     }
-    const hideToolbar = !s.toolbar || !p || waitingForWatch;
-    if (toolbar.hidden !== hideToolbar) toolbar.hidden = hideToolbar;
     style.textContent = appearanceCss();
     document.querySelectorAll("[data-ye-cinema]").forEach((el) => {
       if (el !== p) el.removeAttribute("data-ye-cinema");
@@ -955,6 +1022,7 @@ export function startRuntime(host: HTMLElement) {
     viewport.addEventListener("scroll", updateViewport, { signal });
   }
   window.addEventListener("scroll", layoutMini, { signal, passive: true });
+  if (mobile) window.addEventListener("scroll", schedulePin, { signal, passive: true });
   window.addEventListener("resize", () => { layoutMini(); schedule(); }, { signal });
   document.addEventListener(
     "fullscreenchange",
@@ -1146,6 +1214,7 @@ export function startRuntime(host: HTMLElement) {
     dispose: () => {
       disposed = true;
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(pinFrame);
       clearTimeout(embedPointerTimer);
       abort.abort();
       observer.disconnect();
@@ -1173,6 +1242,7 @@ export function startRuntime(host: HTMLElement) {
       cleanupAudio();
       style.remove();
       toolbar.remove();
+      toolbarSpacer.remove();
       mini.remove();
       backdrop.remove();
       toolbarTarget.value = null;

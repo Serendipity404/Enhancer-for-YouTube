@@ -122,6 +122,114 @@ describe("观看页工具栏挂载", () => {
     expect(anchor.nextElementSibling).toBe(toolbar);
   });
 
+  function loadMobileWatchPage(mini = false) {
+    runtime.dispose();
+    const route = new URL("https://m.youtube.com/watch?v=first");
+    vi.stubGlobal("location", route);
+    const container = document.querySelector("#player-container-outer")!;
+    container.id = "player-container-id";
+    const watch = document.createElement("ytm-watch");
+    watch.innerHTML = '<div class="player-placeholder"></div>';
+    document.body.append(watch);
+    const anchor = watch.firstElementChild as HTMLElement;
+    const rect = {
+      top: -210,
+      bottom: -10,
+      height: 200,
+      left: 0,
+      right: 396,
+      width: 396,
+    };
+    Object.defineProperty(anchor, "getBoundingClientRect", {
+      configurable: true,
+      value: () => rect as unknown as DOMRect,
+    });
+    settings.mini = mini;
+    runtime = startRuntime(document.body.appendChild(document.createElement("div")));
+    return { watch, anchor, rect };
+  }
+
+  it("移动端小窗把工具栏停在视频下方并计入小窗高度", async () => {
+    const { anchor, rect } = loadMobileWatchPage(true);
+    try {
+      const toolbar = document.querySelector<HTMLElement>("#ye-toolbar-host")!;
+      const mini = document.querySelector<HTMLElement>("#ye-mini")!;
+      Object.defineProperty(toolbar, "getBoundingClientRect", {
+        configurable: true,
+        value: () =>
+          ({
+            top: 0,
+            bottom: toolbar.dataset.place === "mini" ? 54 : 110,
+            height: toolbar.dataset.place === "mini" ? 54 : 110,
+          }) as DOMRect,
+      });
+      await refreshFrame();
+      await refreshFrame();
+
+      const miniRoot = document.querySelector<HTMLElement>("#player-container-id")!;
+      const spacer = document.querySelector<HTMLElement>("#ye-toolbar-spacer")!;
+      expect(toolbar.dataset.place).toBe("mini");
+      expect(toolbar.parentElement).toBe(mini);
+      expect(spacer.isConnected).toBe(true);
+      expect(spacer.style.height).toBe("110px");
+      expect(anchor.nextElementSibling).toBe(spacer);
+      expect(mini.style.display).toBe("block");
+      expect(mini.style.height).toBe("368px");
+      expect(miniRoot.style.getPropertyValue("height")).toBe(
+        "calc(100% - 98px)",
+      );
+      expect(miniRoot.style.getPropertyPriority("height")).toBe("important");
+
+      rect.bottom = 10;
+      window.dispatchEvent(new Event("scroll"));
+      await refreshFrame();
+      await refreshFrame();
+      expect(mini.style.display).toBe("block");
+      expect(toolbar.dataset.place).toBe("mini");
+      expect(spacer.isConnected).toBe(true);
+
+      rect.bottom = 30;
+      window.dispatchEvent(new Event("scroll"));
+      await refreshFrame();
+      await refreshFrame();
+      expect(mini.style.display).toBe("none");
+      expect(anchor.nextElementSibling).toBe(toolbar);
+      expect(toolbar.dataset.place).toBe("below");
+      expect(spacer.isConnected).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("移动端工具栏在滚动后钳制到播放器底边", async () => {
+    loadMobileWatchPage();
+    try {
+      await refreshFrame();
+      const toolbar = document.querySelector<HTMLElement>("#ye-toolbar-host")!;
+      Object.defineProperty(p, "getBoundingClientRect", {
+        configurable: true,
+        value: () => ({ top: 48, bottom: 240, height: 192 } as DOMRect),
+      });
+      let flowTop = 150;
+      Object.defineProperty(toolbar, "getBoundingClientRect", {
+        configurable: true,
+        value: () =>
+          ({
+            top: flowTop + (parseFloat(toolbar.style.top) || 0),
+            bottom: flowTop + 110,
+            height: 110,
+          }) as DOMRect,
+      });
+      window.dispatchEvent(new Event("resize"));
+      await refreshFrame();
+      await refreshFrame();
+      expect(toolbar.dataset.place).toBe("below");
+      expect(toolbar.style.top).toBe("90px");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("移动观看页复用媒体元素切换视频时重置手动音量并保留工具栏", async () => {
     runtime.dispose();
     const route = new URL("https://m.youtube.com/watch?v=first");
@@ -456,6 +564,7 @@ describe("播放器生命周期与用户控制", () => {
     runtime.dispose();
     expect(document.querySelector("#ye-appearance")).toBeNull();
     expect(document.querySelector("#ye-mini")).toBeNull();
+    expect(document.querySelector("#ye-toolbar-spacer")).toBeNull();
     const calls = p.setVolume.mock.calls.length;
     vi.runAllTimers();
     expect(p.setVolume).toHaveBeenCalledTimes(calls);

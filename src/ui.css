@@ -917,6 +917,7 @@ input[type="color"] {
   pointer-events: auto;
 }
 :host([data-touch][data-place="inside"]) .toolbar-dock,
+:host([data-touch][data-place="mini"]) .toolbar-dock,
 :host([data-touch][data-place="fixed"]) .toolbar-dock {
   flex-wrap: nowrap;
   justify-content: safe center;
@@ -1072,6 +1073,7 @@ input[type="color"] {
   text-align: center;
 }
 :host([data-place="inside"]) .toolbar,
+:host([data-place="mini"]) .toolbar,
 :host([data-place="fixed"]) .toolbar {
   padding: 8px 10px;
 }
