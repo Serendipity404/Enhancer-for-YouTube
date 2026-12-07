@@ -888,8 +888,21 @@ input[type="color"] {
   gap: 2px;
   max-width: 100%;
 }
+:host([data-place="mini"]) .toolbar-dock {
+  background: transparent;
+  border-color: transparent;
+}
+:host([data-place="mini"]) :is(.tool, .speed-trigger, .speed-value) {
+  color: white;
+}
+:host([data-place="mini"]) :is(.tool, .speed-trigger) .ui-icon {
+  filter: drop-shadow(0 1px 2px #000) drop-shadow(0 0 1px #000);
+}
+:host([data-place="mini"]) .speed-value {
+  text-shadow: 0 1px 2px #000, 0 0 2px #000;
+}
 .toolbar.autohide {
-  --ye-toolbar-opacity: 0.1;
+  --ye-toolbar-opacity: var(--ye-fullscreen-toolbar-opacity, 0.1);
   transition: opacity 0.15s;
 }
 .toolbar.autohide:hover,

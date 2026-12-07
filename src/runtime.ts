@@ -131,7 +131,8 @@ export function startRuntime(host: HTMLElement) {
   const mini = document.createElement("div");
   mini.id = "ye-mini";
   mini.style.cssText =
-    "display:none;position:fixed;z-index:2200;background:#000;box-shadow:0 8px 40px #0009;";
+    "display:none;position:fixed;z-index:2200;" +
+    (mobile ? "" : "background:#000;box-shadow:0 8px 40px #0009;");
   const miniHandle = document.createElement("div");
   miniHandle.textContent = "拖动小窗";
   miniHandle.style.cssText =
@@ -246,7 +247,7 @@ export function startRuntime(host: HTMLElement) {
       mini.append(miniRoot);
       p.setAttribute("data-ye-mini", "");
       miniRoot.style.cssText =
-        `width:100%!important;height:calc(100% - ${miniHeaderHeight}px)!important;position:relative!important;${mobile ? "inset:auto!important;" : ""}`;
+        `width:100%!important;height:calc(100% - ${miniHeaderHeight}px)!important;position:relative!important;${mobile ? "inset:auto!important;background:#000;" : ""}`;
       mini.style.cssText += "display:block;";
       ui.mini = true;
       window.dispatchEvent(new Event("resize"));
@@ -768,7 +769,7 @@ export function startRuntime(host: HTMLElement) {
       } else if (place === "inside") {
         const parent = fullscreen ?? p;
         if (toolbar.parentNode !== parent) parent.append(toolbar);
-        const bottom = touch && !framedEmbed ? "74px" : "55px";
+        const bottom = touch || fullscreen ? "74px" : "55px";
         toolbar.style.cssText = `position:absolute;bottom:${bottom};left:0;right:0;z-index:60;pointer-events:${touch ? "none" : "auto"};${s.controlsVisible || touch ? "" : "opacity:.25;"}`;
       } else if (place === "fixed") {
         if (toolbar.parentNode !== document.documentElement)
