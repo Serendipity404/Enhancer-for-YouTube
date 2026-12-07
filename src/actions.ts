@@ -207,7 +207,7 @@ export async function action(name: string, place: FeedbackPlace = "toolbar") {
     return;
   }
   if (name.startsWith("quality:")) {
-    applyQuality(name.slice(8));
+    applyQuality(name.slice(8), "manual");
     return;
   }
   const v = video(),
