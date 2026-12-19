@@ -2,7 +2,29 @@ import { unsafeWindow } from "$";
 const document = unsafeWindow.document;
 import { chooseQuality, clamp } from "./media-policy";
 import { settings, ui, notify } from "./store";
+export interface CaptionTrack {
+  languageCode: string;
+  kind?: string;
+  vssId?: string;
+  baseUrl?: string;
+  isTranslatable?: boolean;
+  translationLanguage?: { languageCode: string };
+  textTrack?: TextTrack;
+}
 export interface Player extends HTMLElement {
+  getPlayerResponse?: () => {
+    videoDetails?: { videoId?: string; isLive?: boolean };
+    captions?: {
+      playerCaptionsTracklistRenderer?: {
+        captionTracks?: CaptionTrack[];
+        translationLanguages?: { languageCode: string }[];
+      };
+    };
+  };
+  getOption?: (module: string, key: string) => unknown;
+  setOption?: (module: string, key: string, value: unknown) => void;
+  isSubtitlesOn?: () => boolean;
+  toggleSubtitles?: () => void;
   setVolume?: (n: number) => void;
   getVolume?: () => number;
   setPlaybackRate?: (n: number) => void;

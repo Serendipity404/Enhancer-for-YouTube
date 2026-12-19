@@ -6,7 +6,8 @@ import {
   GM_removeValueChangeListener,
 } from "$";
 import { defaults, normalize, parseBackup, type Settings } from "./config";
-export const VERSION = "1.1.0";
+import pkg from "../package.json";
+export const VERSION = pkg.version;
 let initial: Settings;
 try {
   initial = normalize(

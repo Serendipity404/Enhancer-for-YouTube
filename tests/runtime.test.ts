@@ -12,6 +12,8 @@ vi.mock("$", () => ({
 }));
 import { settings, ui, VERSION } from "../src/store";
 import { defaults } from "../src/config";
+import { subtitles } from '../src/subtitles';
+import {manual,translated,playerMarkup} from './subtitle-fixtures';
 import { startRuntime } from "../src/runtime";
 async function refreshFrame() {
   await nextTick();
@@ -50,7 +52,149 @@ beforeEach(() => {
 afterEach(() => {
   runtime.dispose();
   history.replaceState(null, "", initialUrl);
+  vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+describe("字幕运行时", () => {
+  function tracks() {
+    p.getPlayerResponse = () => ({
+      videoDetails: { videoId: "first" },
+      captions: {
+        playerCaptionsTracklistRenderer: {
+          captionTracks: [
+            {
+              languageCode: "en",
+              baseUrl: "https://www.youtube.com/api/timedtext?lang=en",
+              isTranslatable: true,
+            },
+          ],
+          translationLanguages: [{ languageCode: "zh-Hans" }],
+        },
+      },
+    });
+  }
+  it("keeps custom cues synchronized, removes them on ads and system fullscreen and clears on navigation", async () => {
+    tracks();
+    const fetcher = vi.fn(
+      async (url: URL) =>
+        new Response(
+          JSON.stringify(url.searchParams.has("tlang") ? translated : manual),
+        ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    v.currentTime = 1;
+    Object.assign(settings, { subEnabled: true, subDual: true });
+    await refreshFrame();
+    const display = () =>
+      p.querySelector("[data-ye-subtitles]")?.shadowRoot.textContent;
+    expect(display()).toBe("Hello你好");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    subtitles.offset = 600;
+    await refreshFrame();
+    expect(display()).toBe("");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    v.currentTime = 1.6;
+    v.dispatchEvent(new Event("seeked"));
+    expect(display()).toBe("Hello你好");
+    p.classList.add("ad-showing");
+    await vi.advanceTimersByTimeAsync(60);
+    expect(display()).toBeUndefined();
+    expect(p.hasAttribute("data-ye-cc-overlay")).toBe(false);
+    p.classList.remove("ad-showing");
+    await vi.advanceTimersByTimeAsync(60);
+    expect(display()).toBe("Hello你好");
+    Object.defineProperty(document, "fullscreenElement", {
+      configurable: true,
+      value: v,
+    });
+    await vi.advanceTimersByTimeAsync(60);
+    expect(display()).toBeUndefined();
+    Reflect.deleteProperty(document, "fullscreenElement");
+    subtitles.primary = {
+      name: "x.srt",
+      cues: [{ start: 0, end: 5000, text: "local" }],
+    };
+    await refreshFrame();
+    expect(display()).toBe("local你好");
+    p.getVideoData = () => ({ video_id: "second" });
+    document.dispatchEvent(new Event("yt-navigate-finish"));
+    await refreshFrame();
+    expect(subtitles.primary).toBeNull();
+    expect(subtitles.offset).toBe(0);
+    expect(display()).toBeUndefined();
+  });
+  it("译文失败保留原文，全部失败恢复原生显示，重试可以恢复", async () => {
+    tracks();
+    v.currentTime = 1;
+    const fetcher = vi.fn(async (url: URL) =>
+      url.searchParams.has("tlang")
+        ? new Response("", { status: 403 })
+        : new Response(JSON.stringify(manual)),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    Object.assign(settings, { subEnabled: true, subDual: true });
+    await refreshFrame();
+    expect(p.querySelector("[data-ye-subtitles]")?.shadowRoot.textContent).toBe(
+      "Hello",
+    );
+    expect(subtitles.status).toContain("失败");
+    fetcher.mockRejectedValue(new Error("offline"));
+    subtitles.retry++;
+    await refreshFrame();
+    expect(p.hasAttribute("data-ye-cc-overlay")).toBe(false);
+    expect(subtitles.rows).toHaveLength(0);
+    fetcher.mockImplementation(
+      async (url: URL) =>
+        new Response(
+          JSON.stringify(url.searchParams.has("tlang") ? translated : manual),
+        ),
+    );
+    subtitles.retry++;
+    await refreshFrame();
+    expect(p.querySelector("[data-ye-subtitles]")?.shadowRoot.textContent).toBe(
+      "Hello你好",
+    );
+    settings.subEnabled = false;
+    await refreshFrame();
+    expect(p.hasAttribute("data-ye-cc")).toBe(false);
+    expect(p.querySelector("[data-ye-subtitles]")).toBeNull();
+  });
+  it("never hides CC for a superseded request", async () => {
+    tracks();
+    let resolve!: (response: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((r) => (resolve = r))),
+    );
+    Object.assign(settings, { subEnabled: true, subMode: "自定义" });
+    await refreshFrame();
+    expect(p.hasAttribute("data-ye-cc-overlay")).toBe(false);
+    p.getVideoData = () => ({ video_id: "second" });
+    document.dispatchEvent(new Event("yt-navigate-finish"));
+    await refreshFrame();
+    resolve(new Response(JSON.stringify(manual)));
+    await refreshFrame();
+    expect(subtitles.rows).toHaveLength(0);
+    expect(p.hasAttribute("data-ye-cc-overlay")).toBe(false);
+  });
+  it("applies CC policy once and respects later user changes", async () => {
+    tracks();
+    const fragment = document.createElement("div");
+    fragment.innerHTML = playerMarkup;
+    const cc = fragment.querySelector("button")!;
+    cc.setAttribute("aria-pressed", "false");
+    p.append(cc);
+    p.toggleSubtitles = vi.fn(() => cc.setAttribute("aria-pressed", "true"));
+    Object.assign(settings, { subEnabled: true, subPolicy: "自动开启" });
+    await refreshFrame();
+    expect(p.toggleSubtitles).toHaveBeenCalledTimes(1);
+    cc.setAttribute("aria-pressed", "false");
+    settings.subASize = 40;
+    await refreshFrame();
+    await vi.advanceTimersByTimeAsync(550);
+    expect(p.toggleSubtitles).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("观看页工具栏挂载", () => {

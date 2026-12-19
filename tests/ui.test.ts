@@ -17,7 +17,9 @@ import App from "../src/App.vue";
 import { toolbarTarget } from "../src/runtime";
 import { defaults, groups } from "../src/config";
 import { settings, ui, notify, clearNotice } from "../src/store";
-import { action } from "../src/actions";
+import {subtitles} from '../src/subtitles'
+import {action} from '../src/actions'
+import * as actions from '../src/actions'
 let app: VueApp, root: ShadowRoot, toolbar: ShadowRoot;
 let v: HTMLVideoElement, p: any;
 function button(key: string) {
@@ -73,6 +75,83 @@ afterEach(() => {
 });
 
 describe("界面与操作反馈", () => {
+  it("字幕预览响应拖动，应用预设及重置不更改播放选项", async () => {
+    Object.assign(ui, { tab: "字幕", open: true });
+    settings.subDual = true;
+    await flush();
+    const slider = root
+      .querySelector<HTMLInputElement>("#ye-subASize")!
+      .closest(".range-controls")!
+      .querySelector("input")!;
+    slider.value = "37";
+    slider.dispatchEvent(new Event("input"));
+    await flush();
+    expect(
+      root.querySelector<HTMLElement>(".subtitle-preview span")!.style.fontSize,
+    ).toBe("37px");
+    expect(settings.subASize).toBe(defaults.subASize);
+    slider.dispatchEvent(new Event("change"));
+    await flush();
+    expect(settings.subASize).toBe(37);
+    const click = (text: string) =>
+      [...root.querySelectorAll("button")]
+        .find((b) => b.textContent.trim() === text)!
+        .click();
+    click("白字黑边");
+    expect(settings.subAStroke).toBe(1.5);
+    click("重置字幕样式");
+    expect(settings.subDual).toBe(true);
+    expect(settings.subAStroke).toBe(0);
+  });
+  it("搜索并按偏移跳转，默认下载使用未偏移时间", async () => {
+    const save = vi.spyOn(actions, "download").mockImplementation(() => {});
+    const old = { ...subtitles };
+    p.getVideoData = () => ({ video_id: "fixture" });
+    const a = [
+      { start: 500, end: 2000, text: "one" },
+      { start: 3000, end: 4000, text: "two" },
+    ];
+    try {
+      Object.assign(subtitles, {
+        id: "fixture",
+        a,
+        rows: a.map((c) => ({ ...c, second: "" })),
+        offset: 200,
+      });
+      Object.assign(ui, { tab: "字幕", open: true });
+      await flush();
+      const search = root.querySelector<HTMLInputElement>(
+        '[aria-label="搜索字幕"]',
+      )!;
+      search.value = "two";
+      search.dispatchEvent(new Event("input"));
+      await flush();
+      expect(root.querySelectorAll(".subtitle-list button")).toHaveLength(1);
+      root.querySelector<HTMLButtonElement>(".subtitle-list button")!.click();
+      expect(v.currentTime).toBe(3.2);
+      const download = [...root.querySelectorAll("button")].find(
+        (b) => b.textContent.trim() === "下载 SRT",
+      )!;
+      download.click();
+      expect(save).toHaveBeenCalledWith(
+        expect.stringContaining("00:00:03,000"),
+        "fixture-原文.srt",
+      );
+      root
+        .querySelector<HTMLInputElement>(
+          ".subtitle-actions select + label input",
+        )!
+        .click();
+      await flush();
+      download.click();
+      expect(save).toHaveBeenLastCalledWith(
+        expect.stringContaining("00:00:03,200"),
+        "fixture-原文.srt",
+      );
+    } finally {
+      Object.assign(subtitles, old);
+    }
+  });
   it("纯图标工具栏保持用户顺序、中文可访问名称和 SVG", async () => {
     const order = ["settings", "speed", "flip", "comments", "loop"];
     settings.controls = order.join(",");
@@ -259,23 +338,29 @@ describe("界面与操作反馈", () => {
     const trigger = toolbar.querySelector<HTMLButtonElement>(".speed-trigger")!;
     trigger.click();
     await flush();
-    expect(toolbar.querySelector('[aria-checked="true"]')?.textContent?.trim()).toBe("1×");
-    const preset = [...toolbar.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')]
-      .find((option) => option.textContent?.trim() === "1.5×")!;
+    expect(
+      toolbar.querySelector('[aria-checked="true"]')?.textContent?.trim(),
+    ).toBe("1×");
+    const preset = [
+      ...toolbar.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'),
+    ].find((option) => option.textContent?.trim() === "1.5×")!;
     preset.click();
     await flush();
     expect(settings.speed).toBe(1.5);
     expect(ui.speed).toBe(1.5);
-    expect(trigger.querySelector('[data-testid="current-speed"]')?.textContent).toBe("1.50×");
+    expect(
+      trigger.querySelector('[data-testid="current-speed"]')?.textContent,
+    ).toBe("1.50×");
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(toolbar.activeElement).toBe(trigger);
     expect(root.querySelector(".toast")).toBeNull();
   });
   it("倍速菜单支持方向键、Escape 和非预设倍速", async () => {
     const trigger = toolbar.querySelector<HTMLButtonElement>(".speed-trigger")!;
-    const press = (key: string) => toolbar.activeElement!.dispatchEvent(
-      new KeyboardEvent("keydown", { key, bubbles: true, composed: true }),
-    );
+    const press = (key: string) =>
+      toolbar.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, composed: true }),
+      );
     ui.speed = 1.13;
     await flush();
     expect(trigger.textContent).toContain("1.13×");
@@ -298,9 +383,10 @@ describe("界面与操作反馈", () => {
   });
   it("跨 Shadow DOM 点击关闭倍速菜单并让出焦点", async () => {
     const trigger = toolbar.querySelector<HTMLButtonElement>(".speed-trigger")!;
-    const pointerDown = (element: Element) => element.dispatchEvent(
-      new MouseEvent("pointerdown", { bubbles: true, composed: true }),
-    );
+    const pointerDown = (element: Element) =>
+      element.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, composed: true }),
+      );
     trigger.click();
     await flush();
     pointerDown(toolbar.querySelector('[role="menuitemradio"]')!);

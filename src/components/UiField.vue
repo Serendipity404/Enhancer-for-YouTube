@@ -3,7 +3,7 @@ import { computed, ref, watch, onBeforeUnmount } from "vue";
 import type { Field, Value } from "../config";
 import { fieldHints, units, sliders, optionLabel } from "../ui-meta";
 const props = defineProps<{ field: Field; value: Value }>();
-const emit = defineEmits<{ change: [event: Event] }>();
+const emit = defineEmits<{ change: [event: Event]; preview:[value:number|string|null] }>();
 const id = computed(() => `ye-${props.field.key}`);
 const hint = computed(() => props.field.hint || fieldHints[props.field.key]);
 const label = computed(() =>
@@ -18,11 +18,13 @@ const rangeFill = computed(
     `${Math.max(0, Math.min(100, ((Number(displayValue.value) - Number(props.field.min)) / (Number(props.field.max) - Number(props.field.min))) * 100))}%`,
 );
 function clearDraft() {
+  if(draft.value!==null)emit('preview',null);
   draft.value = null;
 }
 function preview(event: Event) {
   const value = (event.target as HTMLInputElement).valueAsNumber;
   draft.value = Number.isFinite(value) ? value : null;
+  emit('preview',draft.value);
 }
 function commit(event: Event) {
   clearDraft();
@@ -118,7 +120,9 @@ onBeforeUnmount(clearDraft);
         :data-setting="field.key"
         type="color"
         :value="value"
-        @change="emit('change', $event)"
+        @input="emit('preview', ($event.target as HTMLInputElement).value)"
+        @blur="emit('preview',null)"
+        @change="emit('preview',null);emit('change', $event)"
       /><span>{{ value }}</span>
     </div>
     <input

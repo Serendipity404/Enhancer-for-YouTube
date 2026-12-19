@@ -21,6 +21,7 @@ import { action, runScript } from "./actions";
 import { appearanceCss } from "./appearance";
 import { themeIsDark } from "./themes";
 import { installVideoNavigation } from "./navigation";
+import { installSubtitles } from './subtitles';
 import { installDanmaku } from "./danmaku";
 import { updateBoost, audioStatus, cleanupAudio, releaseAudio } from "./audio";
 export const toolbarTarget = shallowRef<HTMLElement | null>(null);
@@ -44,6 +45,7 @@ export function startRuntime(host: HTMLElement) {
   const touch = mobile || window.matchMedia?.("(pointer: coarse)").matches;
   host.toggleAttribute("data-touch", !!touch);
   const navigation = installVideoNavigation(signal);
+  const subtitles = installSubtitles(signal);
   const danmaku = installDanmaku(signal);
   let frame = 0;
   let disposed = false,
@@ -870,6 +872,7 @@ export function startRuntime(host: HTMLElement) {
     }
 
     layoutMini();
+    subtitles.update();
     danmaku.update();
     if (s.autoScript && !ranScript && document.readyState !== "loading") {
       ranScript = true;
@@ -886,6 +889,7 @@ export function startRuntime(host: HTMLElement) {
     if (
       records.some(
         (r) =>
+          !subtitles.ownsNode(r.target) &&
           !danmaku.ownsNode(r.target) &&
           ![style, toolbar, mini, backdrop, host].some(
             (el) => el === r.target || el.contains(r.target),

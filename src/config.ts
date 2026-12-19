@@ -89,7 +89,97 @@ export const commands: Record<string, string> = {
   focus: "聚焦播放器",
   experiments: "实验设置",
 };
+const languages = [
+  "zh-Hans",
+  "zh-Hant",
+  "en",
+  "ja",
+  "ko",
+  "fr",
+  "es",
+  "de",
+  "ru",
+  "pt",
+  "it",
+  "ar",
+  "hi",
+  "vi",
+  "th",
+  "id",
+  "tr",
+  "nl",
+  "pl",
+  "uk",
+  "yue",
+  "zh-HK",
+];
+function lineFields(prefix: string) {
+  const color = (key: string, label: string, value: string): Field => ({
+    key: prefix + key,
+    label,
+    type: "color",
+    value,
+  });
+  return [
+    select(prefix + "Font", "字体", "无衬线", [
+      "无衬线",
+      "衬线",
+      "等宽",
+      "微软雅黑",
+      "宋体",
+      "楷体",
+    ]),
+    num(prefix + "Size", "字号", prefix === "subA" ? 26 : 22, 10, 100),
+    check(prefix + "Bold", "粗体"),
+    check(prefix + "Italic", "斜体"),
+    color("Color", "文字颜色", "#ffffff"),
+    num(prefix + "Opacity", "文字不透明度", 100, 0, 100),
+    color("Background", "背景颜色", "#000000"),
+    num(prefix + "Alpha", "背景不透明度", 75, 0, 100),
+    num(prefix + "Radius", "圆角", 3, 0, 32),
+    num(prefix + "Padding", "内边距", 3, 0, 24),
+    color("Outline", "描边颜色", "#000000"),
+    num(prefix + "Stroke", "描边粗细", 0, 0, 6, 0.5),
+    check(prefix + "Shadow", "阴影"),
+    num(prefix + "Height", "行高", 130, 100, 250),
+    num(prefix + "Spacing", "字间距", 0, -2, 12, 0.5),
+  ];
+}
+export const subtitleCards = [
+  {
+    title: "播放与语言",
+    fields: [
+      check("subEnabled", "启用字幕增强"),
+      select("subMode", "显示模式", "原生", ["原生", "自定义"]),
+      select("subPolicy", "进入视频时", "跟随 YouTube", [
+        "跟随 YouTube",
+        "自动开启",
+        "自动关闭",
+      ]),
+      select("subLanguage", "首选语言", "跟随 YouTube", [
+        "跟随 YouTube",
+        ...languages,
+      ]),
+      check("subTranslate", "自动翻译"),
+      select("subTarget", "翻译目标", "zh-Hans", languages),
+      check("subDual", "双语字幕"),
+    ],
+  },
+  { title: "字幕工具", fields: [] },
+  {
+    title: "位置与预览",
+    fields: [
+      select("subPosition", "位置", "底部", ["底部", "顶部"]),
+      num("subMargin", "边距", 8, 0, 80),
+      select("subAlign", "水平对齐", "居中", ["居中", "左对齐", "右对齐"]),
+      num("subWidth", "最大宽度", 90, 20, 100),
+    ],
+  },
+  { title: "原文样式", fields: lineFields("subA") },
+  { title: "译文样式", fields: lineFields("subB") },
+];
 export const groups: { title: string; fields: Field[] }[] = [
+  { title: "字幕", fields: subtitleCards.flatMap((c) => c.fields) },
   {
     title: "评论弹幕",
     fields: [

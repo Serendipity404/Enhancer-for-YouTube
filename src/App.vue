@@ -33,6 +33,7 @@ import {
   optionLabel,
 } from "./ui-meta";
 import UiIcon from "./components/UiIcon.vue";
+import SubtitlePanel from './components/SubtitlePanel.vue';
 import UiField from "./components/UiField.vue";
 import css from "./ui.css?inline";
 import { resolvePalette, customColorDefaults } from "./themes";
@@ -177,6 +178,7 @@ function trapFocus(e: KeyboardEvent) {
     (e.shiftKey ? last : first)?.focus();
   }
 }
+const subtitleDraft = ref<Record<string,number|string>>({});
 const group = computed(() => groups.find((g) => g.title === ui.tab));
 type PresentationCard = ReturnType<typeof cardsFor>[number] & {
   special?: string;
@@ -754,11 +756,13 @@ onBeforeUnmount(() => {
                   class="disclosure-icon"
               /></component>
               <div class="card-fields">
+                <SubtitlePanel v-if="ui.tab === '字幕'" :section="section.title" :draft="subtitleDraft" />
                 <UiField
                   v-for="f in section.fields"
                   :key="f.key"
                   :field="f"
                   :value="s[f.key]!"
+                  @preview="ui.tab === '字幕' && (subtitleDraft = $event === null ? {} : {[f.key]:$event})"
                   @change="change(f, $event)"
                 />
               </div>

@@ -1,4 +1,5 @@
 import { isMobileSite, isPopup } from "./player";
+import { nativeCss } from './subtitle-style';
 import { themeCss } from "./themes";
 import { settings as s, ui } from "./store";
 export function appearanceCss() {
@@ -89,6 +90,7 @@ export function appearanceCss() {
     if (posts)
       rules.push(`ytm-browse ytm-item-section-renderer:has(>ytm-backstage-post-thread-renderer,>ytm-post-renderer){display:grid;grid-template-columns:repeat(${posts},minmax(0,1fr));gap:8px}`);
   }
+  rules.push(nativeCss(s));
   rules.push(themeCss(s));
   if (s.customCssEnabled) rules.push(String(s.theme));
   return rules.join("\n");

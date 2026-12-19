@@ -12,6 +12,11 @@ import {
 } from "../src/ui-meta";
 
 describe("卡片展示元数据完整性", () => {
+  it("字幕语言选择使用中文名称并区分简繁", () => {
+    expect(optionLabel("subTarget", "zh-Hans")).toContain("简体");
+    expect(optionLabel("subLanguage", "zh-Hant")).toContain("繁体");
+    expect(optionLabel("subLanguage", "跟随 YouTube")).toBe("跟随 YouTube");
+  });
   it.each(groups.map((group) => [group.title, group] as const))(
     "%s 的字段完整且不重复",
     (_title, group) => {

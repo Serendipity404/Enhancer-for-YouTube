@@ -70,6 +70,28 @@ button {
     background 0.15s,
     color 0.15s;
 }
+.subtitle-panel { overflow-wrap:anywhere; }
+.subtitle-panel input[type=number] { width:105px; }
+.subtitle-panel button { white-space:normal; }
+.subtitle-list { position:relative; max-height:min(32vh,340px); overflow:auto; margin-top:10px; overscroll-behavior:contain; }
+.subtitle-list button { width:100%; justify-content:flex-start; text-align:left; background:transparent; }
+.subtitle-list button:hover,.subtitle-list button[aria-current=true] { background:var(--ye-selected); color:var(--ye-accent); }
+.subtitle-list time { font-variant-numeric:tabular-nums; color:var(--ye-muted); }
+.subtitle-list span { min-width:0; white-space:pre-wrap; }
+.subtitle-panel [role=alert] { color:var(--ye-danger); }
+@media (max-height:480px) { .subtitle-panel { position:static!important; } }
+.subtitle-preview {
+  position: relative;
+  overflow: hidden;
+  height: clamp(115px, 20vh, 190px);
+  background: linear-gradient(150deg,#253454,#83a3ba 60%,#536451);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.subtitle-preview span { display:inline-block; max-width:100%; }
+.subtitle-panel { grid-column: 1/-1; min-width:0; padding: 10px 0; }
+.subtitle-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+.subtitle-panel :is(button,input:not([type=checkbox]),select) { min-height:44px; max-width:100%; }
 button:hover {
   background: var(--ye-hover);
 }

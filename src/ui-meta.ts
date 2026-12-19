@@ -1,4 +1,4 @@
-import { commands, type Field } from "./config";
+import { commands, subtitleCards, type Field } from "./config";
 
 export const commandIcons: Record<string, string> = {
   loop: "loop",
@@ -62,7 +62,7 @@ export const navigationGroups = [
     title: "播放体验",
     tabs: ["音量与倍速", "画质与格式", "自动播放", "播放器与影院"],
   },
-  { title: "个性化", tabs: ["外观与布局", "评论弹幕", "滤镜", "主题"] },
+  { title: "个性化", tabs: ["外观与布局", "字幕", "评论弹幕", "滤镜", "主题"] },
   {
     title: "进阶工具",
     tabs: ["工具栏", "实验设置", "脚本与快捷键", "备份与诊断"],
@@ -88,6 +88,10 @@ export const tabMeta: Record<string, { icon: string; description: string }> = {
   外观与布局: {
     icon: "grid",
     description: "整理页面内容，定制视频打开方式与内容排版。",
+  },
+  字幕: {
+    icon: "comments",
+    description: "设置 CC 与双语样式，加载、搜索或下载字幕。",
   },
   评论弹幕: {
     icon: "comments",
@@ -130,6 +134,15 @@ const card = (
   advanced = false,
 ): CardSpec => ({ title, icon, keys, wide, advanced });
 export const cardSpecs: Record<string, CardSpec[]> = {
+  字幕: subtitleCards.map(({ title, fields }, i) =>
+    card(
+      title,
+      i === 1 ? "tools" : i < 2 ? "play" : "palette",
+      fields.map((f) => f.key),
+      true,
+      i > 2,
+    ),
+  ),
   评论弹幕: [
     card("启用与状态", "comments", ["danmakuEnabled"]),
     card("弹幕样式", "sliders", ["danmakuFontSize", "danmakuOpacity"], false),
@@ -295,6 +308,9 @@ export function cardsFor(tab: string, fields: Field[]) {
   return cards;
 }
 export const fieldHints: Record<string, string> = {
+  subEnabled:'关闭时保留 YouTube 原有显示。列表和下载仍可使用。',
+  subMode:'双语、外挂或非零偏移自动使用自定义模式。位置和宽度需要自定义模式。',
+  subTranslate:'优先使用已有目标语言字幕，否则尝试 YouTube 翻译。',
   danmakuEnabled:
     "普通视频读取最多 100 条主评论循环展示，不与画面时间绑定；直播只显示开启后的新聊天。",
   danmakuDensity:
@@ -318,7 +334,11 @@ export const fieldHints: Record<string, string> = {
   videoColumns: "0 表示沿用 YouTube 的原始布局。",
   pauseOtherTabs: "当前标签开始播放时，暂停启用此脚本的其他标签页。",
 };
+const subtitleNumbers = subtitleCards
+  .flatMap((c) => c.fields)
+  .filter((f) => f.type === "number");
 export const sliders = new Set([
+  ...subtitleNumbers.map((f) => f.key),
   "danmakuFontSize",
   "danmakuOpacity",
   "volume",
@@ -333,6 +353,12 @@ export const sliders = new Set([
   "backdropOpacity",
 ]);
 export const units: Record<string, string> = {
+  ...Object.fromEntries(
+    subtitleNumbers.map((f) => [
+      f.key,
+      /Opacity|Alpha|Height|Width|Margin/.test(f.key) ? "%" : "px",
+    ]),
+  ),
   danmakuFontSize: "px",
   danmakuOpacity: "%",
   volume: "%",
@@ -396,6 +422,10 @@ const qualityNames: Record<string, string> = {
   tiny: "144p",
 };
 export function optionLabel(key: string, value: string) {
+  if (key==='subLanguage'||key==='subTarget') {
+    if(value==='跟随 YouTube') return value;
+    return new Intl.DisplayNames('zh-CN',{type:'language'}).of(value) || value;
+  }
   return (
     optionNames[key]?.[value] ||
     (key.startsWith("quality") ? qualityNames[value] : undefined) ||
