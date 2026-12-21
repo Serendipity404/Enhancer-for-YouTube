@@ -1,4 +1,5 @@
 import { settings, ui, notify } from "./store";
+import { errorText, t } from "./i18n";
 import { video } from "./player";
 let context: AudioContext | undefined;
 const active = new Set<HTMLVideoElement>();
@@ -49,7 +50,7 @@ export async function updateBoost(enabled = ui.boost) {
     }
     ui.boost = enabled;
   } catch (e) {
-    notify(`音量增强失败：${String(e)}`, "error", "toast");
+    notify(t("音量增强失败：{error}", { error: errorText(e) }), "error", "toast");
     ui.boost = false;
   }
 }

@@ -4,12 +4,14 @@ import { nextTick } from "vue";
 const gm = vi.hoisted(() => ({
   register: vi.fn(() => 42),
   unregister: vi.fn(),
+  listen: vi.fn((_name: string, _callback: (...args: unknown[]) => void) => 1),
+  save: vi.fn(),
 }));
 vi.mock("$", () => ({
   unsafeWindow: window,
   GM_getValue: () => ({}),
-  GM_setValue: vi.fn(),
-  GM_addValueChangeListener: () => 1,
+  GM_setValue: gm.save,
+  GM_addValueChangeListener: gm.listen,
   GM_removeValueChangeListener: vi.fn(),
   GM_registerMenuCommand: gm.register,
   GM_unregisterMenuCommand: gm.unregister,
@@ -40,7 +42,22 @@ it("工具栏不可用时仍可通过 GM 菜单打开设置，释放时注销菜
   callback();
   await nextTick();
   expect(root.querySelector(".panel")).not.toBeNull();
+  document.documentElement.lang = "en-US";
+  await Promise.resolve();
+  await nextTick();
+  expect(host.getAttribute("lang")).toBe("en");
+  expect(gm.register).toHaveBeenLastCalledWith("YouTube Enhancer settings", expect.any(Function));
+  expect(gm.unregister).toHaveBeenCalledTimes(1);
+  const sync = gm.listen.mock.calls.find(([name]) => name === "config")![1];
+  sync("config", null, { version: 1, settings: { uiLanguage: "ja" } }, true);
+  await nextTick();
+  expect(gm.register).toHaveBeenLastCalledWith("YouTube 拡張の設定", expect.any(Function));
+  expect(host.getAttribute("lang")).toBe("ja");
+  expect(root.querySelector(".header h2")?.textContent).toBe("YouTube 拡張");
+  expect(gm.save).not.toHaveBeenCalled();
   (window as any).__YE.dispose();
+  expect(gm.unregister).toHaveBeenCalledTimes(3);
   expect(gm.unregister).toHaveBeenCalledWith(42);
+  document.documentElement.removeAttribute("lang");
   expect(document.querySelector("#youtube-enhancer")).toBeNull();
 });

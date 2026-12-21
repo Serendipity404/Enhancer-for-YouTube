@@ -1,4 +1,5 @@
 import { unsafeWindow } from "$";
+import { errorText, t } from "./i18n";
 import { settings, ui, notify, type FeedbackPlace } from "./store";
 import { video, player, setSpeed, setVolume, applyQuality, isMobileSite } from "./player";
 import { updateBoost } from "./audio";
@@ -35,11 +36,11 @@ export function runScript(place: FeedbackPlace = "toolbar") {
     const result = script.dataset.result;
     script.remove();
     if (result !== "ok")
-      throw new Error(result || "脚本被页面策略阻止或存在语法错误");
-    notify("自定义脚本执行完成", "success", place);
+      throw new Error(result || t("脚本被页面策略阻止或存在语法错误"));
+    notify(t("自定义脚本执行完成"), "success", place);
   } catch (e) {
     notify(
-      `脚本执行失败：${String(e)}`,
+      t("脚本执行失败：{error}", { error: errorText(e) }),
       "error",
       place === "settings" ? "settings" : "toast",
     );
@@ -72,7 +73,7 @@ function popup() {
     p?.getVideoData?.().video_id ??
     new URL(location.href).searchParams.get("v");
   if (!id) {
-    notify("未识别到视频", "error", "toast");
+    notify(t("未识别到视频"), "error", "toast");
     return;
   }
   const [width, height] = String(settings.popupSize).split("x");
@@ -103,14 +104,14 @@ function popup() {
       } catch {}
     }
     v?.pause();
-  } else notify("弹出窗口被浏览器拦截，请允许此站点弹出窗口", "error", "toast");
+  } else notify(t("弹出窗口被浏览器拦截，请允许此站点弹出窗口"), "error", "toast");
 }
 export function reversePlaylist() {
   const v = video();
   const p = player(v);
   const queue = playlistQueue(p);
   if (!p || !queue) {
-    notify("请先打开播放列表中的视频", "error", "toast");
+    notify(t("请先打开播放列表中的视频"), "error", "toast");
     return;
   }
   const { ids, index } = queue;
@@ -125,7 +126,7 @@ export function reversePlaylist() {
     if (Array.isArray(contents)) {
       panel.set?.("data.contents", [...contents].reverse());
     }
-  } else notify("当前播放器不支持播放列表控制", "error", "toast");
+  } else notify(t("当前播放器不支持播放列表控制"), "error", "toast");
 }
 export async function action(name: string, place: FeedbackPlace = "toolbar") {
   if (name === "settings") {
@@ -213,7 +214,7 @@ export async function action(name: string, place: FeedbackPlace = "toolbar") {
   const v = video(),
     p = player(v);
   if (!v) {
-    notify("当前页面没有视频", "error", "toast");
+    notify(t("当前页面没有视频"), "error", "toast");
     return;
   }
   switch (name) {
@@ -229,7 +230,7 @@ export async function action(name: string, place: FeedbackPlace = "toolbar") {
         v.removeAttribute("src");
         v.load();
       }
-      notify("已停止加载，点击播放器可重新播放", "info", place);
+      notify(t("已停止加载，点击播放器可重新播放"), "info", place);
       break;
     case "boost":
       await updateBoost(!ui.boost);
@@ -257,7 +258,7 @@ export async function action(name: string, place: FeedbackPlace = "toolbar") {
       break;
     case "pip":
       if (typeof v.requestPictureInPicture !== "function") {
-        notify("当前浏览器未向网页开放原生画中画，可在设置中启用滚动小窗", "info", "toast");
+        notify(t("当前浏览器未向网页开放原生画中画，可在设置中启用滚动小窗"), "info", "toast");
         break;
       }
       try {
@@ -265,12 +266,12 @@ export async function action(name: string, place: FeedbackPlace = "toolbar") {
           await document.exitPictureInPicture();
         else await v.requestPictureInPicture();
       } catch (e) {
-        notify(`无法开启画中画：${String(e)}`, "error", "toast");
+        notify(t("无法开启画中画：{error}", { error: errorText(e) }), "error", "toast");
       }
       break;
     case "shot":
       try {
-        if (!v.videoWidth) throw new Error("视频画面尚未加载");
+        if (!v.videoWidth) throw new Error(t("视频画面尚未加载"));
         const canvas = document.createElement("canvas");
         canvas.width = v.videoWidth;
         canvas.height = v.videoHeight;
@@ -281,11 +282,11 @@ export async function action(name: string, place: FeedbackPlace = "toolbar") {
               blob,
               `youtube-${p?.getVideoData?.().video_id ?? "video"}-${Math.floor(v.currentTime)}.png`,
             );
-            notify("截图已交给浏览器下载", "success", place);
-          } else notify("截图失败：未生成图片", "error", "toast");
+            notify(t("截图已交给浏览器下载"), "success", place);
+          } else notify(t("截图失败：未生成图片"), "error", "toast");
         }, "image/png");
       } catch (e) {
-        notify(`截图失败：${String(e)}`, "error", "toast");
+        notify(t("截图失败：{error}", { error: errorText(e) }), "error", "toast");
       }
       break;
   }

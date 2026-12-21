@@ -1,8 +1,9 @@
 import { unsafeWindow } from "$";
-import { settings, ui } from "./store";
+import { settings, statusText, ui } from "./store";
+import { t, type MessageKey } from "./i18n";
 import { player, video, identity, isMobileSite } from "./player";
 import { record, type ChatAction } from "./danmaku-data";
-import { DanmakuSource, type SourceStatus } from "./danmaku-source";
+import { DanmakuSource, sourceMessage, type SourceStatus } from "./danmaku-source";
 import { DanmakuEngine, type Flight } from "./danmaku-engine";
 const page = unsafeWindow as unknown as Window & Record<string, any>;
 const css = `:host{all:initial;position:absolute;inset:0;display:block;overflow:hidden;pointer-events:none!important;z-index:35;contain:layout style paint;font-family:Arial,"Microsoft YaHei",sans-serif;font-size:var(--font,22px);line-height:1.25;color:white}
@@ -37,12 +38,13 @@ export function installDanmaku(signal: AbortSignal) {
     watchdog: ReturnType<typeof setInterval> | null = null,
     disposed = false;
   let lastRetry = ui.danmakuRetry;
-  let state = "disabled",
-    message = "弹幕已关闭";
-  const publish = (value: string, next = state) => {
+  let state = "disabled";
+  let message: MessageKey | (() => string) | undefined;
+  const publish = (value: MessageKey | (() => string), next = state) => {
     state = next;
+    if (message === value) return;
     message = value;
-    if (ui.danmakuStatus !== value) ui.danmakuStatus = value;
+    statusText.danmaku = typeof value === "string" ? () => t(value) : value;
   };
   const current = (s: Session) =>
     !disposed && session === s && !s.abort.signal.aborted;
@@ -203,16 +205,16 @@ export function installDanmaku(signal: AbortSignal) {
     session = s;
     const onStatus = (status: SourceStatus) => {
       if (!current(s)) return;
-      const label =
+      const source =
         status.kind === "live-dom"
           ? "原生聊天"
           : status.kind === "live-api"
             ? "聊天轮询"
             : "普通评论";
-      publish(
-        `${label} · ${status.message}${live && status.count ? `（${status.count} 条新消息）` : ""}`,
-        status.state,
-      );
+      publish(() => {
+        const count = live && status.count ? t("（{count} 条新消息）", { count: status.count }) : "";
+        return `${t(source)} · ${sourceMessage(status)}${count}`;
+      }, status.state);
     };
     s.source = new DanmakuSource({
       videoId: id,
@@ -326,7 +328,7 @@ export function installDanmaku(signal: AbortSignal) {
       watchdog = null;
       publish(
         page.location.pathname.startsWith("/shorts/")
-          ? "独立 Shorts 页暂不支持弹幕，可启用「转换 Shorts」"
+          ? "独立 Shorts 页暂不支持弹幕，可启用「将 Shorts 转为普通视频」"
           : "当前页面不提供可读取的评论弹幕；请在普通观看页或直播中使用",
         "unavailable",
       );
@@ -382,7 +384,7 @@ export function installDanmaku(signal: AbortSignal) {
       !!session && (node === session.host || session.host.contains(node)),
     snapshot: () => ({
       state,
-      message,
+      message: ui.danmakuStatus,
       videoId: session?.id || "",
       mode: session ? (session.live ? "live" : "comments") : "none",
       source: session?.source.snapshot() || null,

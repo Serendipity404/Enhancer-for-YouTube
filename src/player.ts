@@ -1,7 +1,8 @@
 import { unsafeWindow } from "$";
 const document = unsafeWindow.document;
 import { chooseQuality, clamp } from "./media-policy";
-import { settings, ui, notify } from "./store";
+import { settings, ui, notify, statusText } from "./store";
+import { t } from "./i18n";
 export interface CaptionTrack {
   languageCode: string;
   kind?: string;
@@ -160,7 +161,7 @@ async function nativeMobileQuality(p: Player, quality: string, current: () => bo
     sheet ??= settingsSheet();
     if (!current()) return;
     const row = [...(sheet?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
-      .find((item) => /quality|画质|畫質/i.test(item.innerText));
+      .find((item) => /quality|画质|畫質|画質/i.test(item.innerText));
     if (!row) return;
     row.click();
     await waitForQuality(signal, 150);
@@ -184,7 +185,7 @@ async function nativeQuality(p: Player, quality: string, current: () => boolean,
     if (!current()) return;
     const row = [
       ...p.querySelectorAll<HTMLElement>(".ytp-menuitem[aria-haspopup=true]"),
-    ].find((el) => /quality|画质|畫質/i.test(el.innerText));
+    ].find((el) => /quality|画质|畫質|画質/i.test(el.innerText));
     if (!row) return;
     row.click();
     await waitForQuality(signal, 80);
@@ -232,7 +233,7 @@ export async function applyQuality(force?: string, source: "automatic" | "manual
   if (!p || !v) {
     cancelQuality();
     if (force)
-      notify("当前页面没有播放器", "error", ui.open ? "settings" : "toast");
+      notify(t("当前页面没有播放器"), "error", ui.open ? "settings" : "toast");
     return;
   }
   if (!force && !settings.qualityEnabled) return;
@@ -276,7 +277,7 @@ export async function applyQuality(force?: string, source: "automatic" | "manual
           triedEarly = true;
           try {
             appliedEarly = setQuality(p, preferred, mobile);
-            ui.qualityStatus = `正在切换至 ${preferred}`;
+            statusText.quality = () => t("正在切换至 {quality}", { quality: preferred });
           } catch {
             // The API can be exposed before the player is ready to accept it.
           }
@@ -288,7 +289,7 @@ export async function applyQuality(force?: string, source: "automatic" | "manual
     }
     if (!available.length) {
       request.unavailable = true;
-      ui.qualityStatus = "播放器尚未提供可选画质";
+      statusText.quality = () => t("播放器尚未提供可选画质");
       if (force) notify(ui.qualityStatus, "info", ui.open ? "settings" : "toast");
       return;
     }
@@ -297,7 +298,7 @@ export async function applyQuality(force?: string, source: "automatic" | "manual
     const expectedHeight = qualityHeights[chosen];
     const preferredChanged = appliedEarly && chosen !== preferred;
     if (!appliedEarly || preferredChanged) setQuality(p, chosen, mobile);
-    ui.qualityStatus = `正在切换至 ${chosen}`;
+    statusText.quality = () => t("正在切换至 {quality}", { quality: chosen });
 
     // YouTube can publish the quality list before replacing its initial media
     // source. Keep one retry for the point where the new source has metadata.
@@ -315,7 +316,7 @@ export async function applyQuality(force?: string, source: "automatic" | "manual
         const hasExpectedHeight = !expectedHeight || media.videoHeight === expectedHeight;
         if (chosen === "auto" || (media.readyState >= 2 && actual === chosen &&
           expectedHeight && hasExpectedHeight)) {
-          ui.qualityStatus = `当前画质：${chosen}`;
+          statusText.quality = () => t("当前画质：{quality}", { quality: chosen });
           if (force)
             notify(ui.qualityStatus, "success", ui.open ? "settings" : "toolbar");
           return;
@@ -336,12 +337,14 @@ export async function applyQuality(force?: string, source: "automatic" | "manual
     }
     const finalMedia = currentMedia();
     if (!finalMedia) return;
-    const actual = finalMedia.videoHeight ? `${finalMedia.videoHeight}p` : "未知";
-    ui.qualityStatus = `首选 ${chosen}，实际 ${actual}；媒体切换尚未确认`;
+    const height = finalMedia.videoHeight;
+    statusText.quality = () => t("首选 {quality}，实际 {actual}；媒体切换尚未确认", {
+      quality: chosen, actual: height ? `${height}p` : t("未知"),
+    });
     if (force) notify(ui.qualityStatus, "info", ui.open ? "settings" : "toast");
   } catch {
     if (current())
-      notify("当前播放器未开放画质控制", "error", ui.open ? "settings" : "toast");
+      notify(t("当前播放器未开放画质控制"), "error", ui.open ? "settings" : "toast");
   }
 }
 export function isPopup() {

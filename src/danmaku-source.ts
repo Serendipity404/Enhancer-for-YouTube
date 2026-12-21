@@ -1,3 +1,4 @@
+import { errorText, label, t, type MessageKey } from "./i18n";
 import {
   commentSeed,
   dataVideoId,
@@ -12,11 +13,14 @@ import {
 export interface SourceStatus {
   kind: "comments" | "live-dom" | "live-api" | "none";
   state: "loading" | "ready" | "waiting" | "error" | "unavailable";
-  message: string;
+  message: MessageKey;
   count: number;
   duplicates: number;
   retries: number;
   lastError: string;
+}
+export function sourceMessage(status: SourceStatus) {
+  return t(status.message, { count: status.count, error: label(status.lastError) });
 }
 interface Options {
   videoId: string;
@@ -87,6 +91,8 @@ export class DanmakuSource {
   snapshot() {
     return {
       ...this.state,
+      message: sourceMessage(this.state),
+      lastError: label(this.state.lastError),
       observing: !!this.observer,
       monitoring: !!this.monitor,
     };
@@ -152,7 +158,7 @@ export class DanmakuSource {
       }),
     });
     if (!response.ok)
-      throw new Error(`YouTube 读取失败（HTTP ${response.status}）`);
+      throw new Error(`HTTP ${response.status}`);
     return response.json() as Promise<unknown>;
   }
   async start() {
@@ -196,8 +202,8 @@ export class DanmakuSource {
       if (this.active())
         this.publish({
           state: "error",
-          message: String(error instanceof Error ? error.message : error),
-          lastError: String(error instanceof Error ? error.message : error),
+          message: "YouTube 读取失败（{error}）",
+          lastError: errorText(error),
         });
     }
   }
@@ -234,7 +240,7 @@ export class DanmakuSource {
       this.publish({
         state: this.state.count ? "ready" : "loading",
         message: this.state.count
-          ? `${this.state.count} 条主评论 · 循环播放`
+          ? "{count} 条主评论 · 循环播放"
           : "正在读取主评论…",
       });
       token = batch.next;
@@ -244,7 +250,7 @@ export class DanmakuSource {
     this.publish({
       state: this.state.count ? "ready" : "unavailable",
       message: this.state.count
-        ? `${this.state.count} 条主评论 · 循环播放`
+        ? "{count} 条主评论 · 循环播放"
         : "暂无可用主评论，或当前评论格式不支持",
     });
   }
@@ -378,7 +384,7 @@ export class DanmakuSource {
       } catch (error) {
         if (!current()) return;
         failures++;
-        const message = error instanceof Error ? error.message : String(error);
+        const message = errorText(error);
         this.publish({
           state: failures >= 3 ? "error" : "loading",
           message:

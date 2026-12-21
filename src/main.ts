@@ -1,5 +1,7 @@
 import { installLayout } from "./layout";
-import { createApp } from "vue";
+import { createApp, watchEffect } from "vue";
+import { locale, t } from "./i18n";
+import { followYouTube } from "./i18n/locale";
 import {
   GM_registerMenuCommand,
   GM_unregisterMenuCommand,
@@ -15,7 +17,13 @@ if (win.__YE) win.__YE.dispose();
 const restoreCodecs = installCodecs();
 const restoreExperiments = installExperiments();
 function boot() {
+  const stopLanguage = followYouTube(win);
   const host = document.createElement("div");
+  const stopMenu = watchEffect((onCleanup) => {
+    host.lang = locale.value;
+    const menu = GM_registerMenuCommand(t("YouTube 增强设置"), () => (ui.open = true));
+    onCleanup(() => GM_unregisterMenuCommand(menu));
+  });
   host.id = "youtube-enhancer";
   host.dataset.version = VERSION;
   const shadow = host.attachShadow({ mode: "open" });
@@ -32,8 +40,9 @@ function boot() {
     dispose() {
       stopLayout();
       runtime.dispose();
+      stopMenu();
+      stopLanguage();
       disposeStore();
-      GM_unregisterMenuCommand(menu);
       restoreCodecs();
       restoreExperiments();
       app.unmount();
@@ -42,7 +51,6 @@ function boot() {
     },
   };
 }
-const menu = GM_registerMenuCommand("YouTube 增强设置", () => (ui.open = true));
 if (document.documentElement) boot();
 else
   new MutationObserver((_r, o) => {

@@ -49,6 +49,10 @@ it("实际媒体确认后才报告画质成功，后一次请求覆盖前一次"
   await vi.advanceTimersByTimeAsync(500);
   await Promise.all([first, second]);
   expect(ui.qualityStatus).toBe("当前画质：hd720");
+  const changes = p.setPlaybackQualityRange.mock.calls.length;
+  settings.uiLanguage = "ja";
+  expect(ui.qualityStatus).toBe("現在の画質：hd720");
+  expect(p.setPlaybackQualityRange).toHaveBeenCalledTimes(changes);
 });
 
 it("移动自动画质在列表之前应用，手动选择保留到下一个视频", async () => {

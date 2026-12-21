@@ -1,4 +1,5 @@
 import { GM_openInTab } from "$";
+import { t } from "./i18n";
 import { settings, notify } from "./store";
 
 type SkipReason =
@@ -111,7 +112,7 @@ export function installVideoNavigation(signal: AbortSignal) {
           error: String(error).slice(0, 320),
         };
         notify(
-          "无法在新标签页打开视频，将使用原页面；请检查脚本管理器权限",
+          t("无法在新标签页打开视频，将使用原页面；请检查脚本管理器权限"),
           "error",
           "toast",
         );

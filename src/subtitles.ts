@@ -1,4 +1,5 @@
 import { shallowReactive, watch } from "vue";
+import type { MessageKey } from "./i18n";
 import { settings as s } from "./store";
 import { video, player, identity, type Player } from "./player";
 import {
@@ -25,13 +26,18 @@ function initial() {
     a: [] as Cue[],
     b: [] as Cue[],
     index: -1,
-    status: "选择读取字幕以使用列表和下载。",
-    mode: "",
+    status: "选择读取字幕以使用列表和下载。" as MessageKey | "",
+    loadedCount: null as number | null,
+    mode: "" as MessageKey | "",
     busy: false,
   };
 }
 export const subtitles = shallowReactive(initial());
 const state = subtitles;
+function setStatus(message: MessageKey | "", loadedCount: number | null = null) {
+  state.status = message;
+  state.loadedCount = loadedCount;
+}
 export function seekSubtitle(row: Row) {
   const v = video();
   if (
@@ -198,7 +204,7 @@ function makeSession(
   }
   async function load(data: ReturnType<typeof catalog>, token: number) {
     state.busy = true;
-    state.status = "正在读取字幕…";
+    setStatus("正在读取字幕…");
     const { primary, translation, current } = choose(data, p, s);
     const main = manual && current ? current : primary;
     const target =
@@ -249,14 +255,10 @@ function makeSession(
               : wantSecond && !second.length
                 ? "没有可用译文，保留原文。"
                 : "";
-      Object.assign(state, {
-        a: first,
-        b: second,
-        rows,
-        status: `${error}${rows.length ? `已加载 ${rows.length} 段。` : "没有完整时间轴，无法列出或下载。"}`,
-      });
+      Object.assign(state, { a: first, b: second, rows });
+      setStatus(error, rows.length);
     } catch {
-      if (active()) state.status = "时间轴无法处理，请更换字幕或重试。";
+      if (active()) setStatus("时间轴无法处理，请更换字幕或重试。");
     } finally {
       if (active()) {
         state.busy = false;
@@ -295,7 +297,7 @@ function makeSession(
           trackKey = "";
         }
       } catch {
-        state.status = "原生 CC 暂不可用，请重试。";
+        setStatus("原生 CC 暂不可用，请重试。");
       }
     } else if (!s.subEnabled) policy = appliedPolicy = "";
     cc = ccVisible(p);
@@ -305,16 +307,18 @@ function makeSession(
     if (key) trackKey = key;
     const needed = state.demand || customMode();
     if (!needed)
-      state.status = !data.tracks.length
-        ? "尚未找到字幕轨，可读取重试或加载本地文件。"
-        : "选择读取字幕以使用列表和下载。";
+      setStatus(
+        !data.tracks.length
+          ? "尚未找到字幕轨，可读取重试或加载本地文件。"
+          : "选择读取字幕以使用列表和下载。",
+      );
     if (
       !needed &&
       s.subTranslate &&
       data.tracks.length &&
       !choose(data, p, s).translation
     )
-      state.status = "没有单独的目标语言轨或可用翻译，保留原文。";
+      setStatus("没有单独的目标语言轨或可用翻译，保留原文。");
     if (oldRetry !== state.retry) {
       source = new SubtitleSource(signal, p, id);
       oldRetry = state.retry;
@@ -397,7 +401,7 @@ export function installSubtitles(signal: AbortSignal) {
     if (session && (v !== session.v || p !== session.p || id !== session.id))
       stop();
     if (!v || !p || !id) {
-      if (state.demand) state.status = "请在视频播放页读取字幕。";
+      if (state.demand) setStatus("请在视频播放页读取字幕。");
       return;
     }
     if (!s.subEnabled && !state.demand) {

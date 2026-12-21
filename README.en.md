@@ -12,24 +12,26 @@ A userscript for YouTube on desktop and mobile. Watch with two subtitle tracks, 
 
 1. Install [Violentmonkey](https://violentmonkey.github.io/get-it/) if you don't already have a userscript manager.
 2. Open the [Greasy Fork listing](https://greasyfork.org/en/scripts/609294), select **Install this script** and confirm in your manager.
-3. Reload a YouTube video and click the gear on the script's toolbar. If the toolbar is hidden, open `YouTube 增强设置` from your userscript manager's menu.
+3. Reload a YouTube video and click the gear on the script's toolbar. If the toolbar is hidden, open `YouTube Enhancer settings` from your userscript manager's menu.
 
-The interface is in **Simplified Chinese**. This guide includes the Chinese labels to help you find each control. Subtitle enhancements and scrolling comments are off by default. Both are under `个性化` (Personalization). Tested on desktop Chrome and Firefox for Android. See the [Android test notes in Chinese](FIREFOX-ANDROID.md).
+The interface follows YouTube’s display language and falls back to Simplified Chinese. At the top of Settings, choose **English**, **简体中文**, **繁體中文** or **日本語**, or select **Follow YouTube** to restore automatic selection. This has no effect on your subtitle languages.
+
+Subtitle enhancements and scrolling comments are off by default. Both are under **Personalization**. Tested on desktop Chrome and Firefox for Android. See the [Android test notes in Chinese](FIREFOX-ANDROID.md).
 
 ## Watch with bilingual subtitles
 
-Open **Settings → Personalization → Subtitles** (`设置 → 个性化 → 字幕`) and turn on `启用字幕增强`. For an English talk with Japanese subtitles, set `首选语言` to English (`英语`), set `翻译目标` to Japanese (`日语`) and enable `双语字幕`.
+Open **Settings → Personalization → Subtitles** and turn on **Enable enhanced subtitles**. For an English talk with Japanese subtitles, set **Preferred language** to English, set **Translate to** to Japanese and enable **Bilingual subtitles**.
 
 <p align="center"><img src=".github/assets/subtitles.png" width="720" alt="Subtitle settings with a two-line English and Chinese preview, four presets, margins, alignment and width controls"></p>
 
 | Goal | How to do it |
 | --- | --- |
-| Style each language | Expand `原文样式` (original) and `译文样式` (translation). Preview fonts, colors, backgrounds, outlines, shadows and spacing, or start with one of four presets. |
-| Move the captions | Select `自定义` (custom) to adjust position, margins, alignment and width. Bilingual mode, local files and nonzero offsets automatically use the custom renderer. |
-| Find a phrase | Select `读取字幕` (load subtitles), search and click a line to seek. The list and downloads work even when subtitle enhancements are off. |
-| Fix timing | Move captions in 0.1-second steps or enter milliseconds. Positive values delay captions. Select `归零` to reset. |
+| Style each language | Expand **Original subtitle style** and **Translated subtitle style**. Preview fonts, colors, backgrounds, outlines, shadows and spacing, or start with one of four presets. |
+| Move the captions | Select **Custom** to adjust position, margins, alignment and width. Bilingual mode, local files and nonzero offsets automatically use the custom renderer. |
+| Find a phrase | Select **Load subtitles**, search and click a line to seek. The list and downloads work even when subtitle enhancements are off. |
+| Fix timing | Move captions in 0.1-second steps or enter milliseconds. Positive values delay captions. Select **Reset offset** to return to zero. |
 | Load a local file | Use a UTF-8 SRT or WebVTT file as either track. Each file can contain up to 30,000 cues and 5 MB of data. Files stay on your device. Changing videos clears the files and offset. |
-| Save subtitles | Export the original, translation or both as SRT or TXT. Search filters don't trim the export. SRT keeps the original timing unless you select `应用偏移` (apply offset). |
+| Save subtitles | Export the original, translation or both as SRT or TXT. Search filters don't trim the export. SRT keeps the original timing unless you select **Apply offset**. |
 
 **Availability.** The script prefers existing tracks and uses YouTube's automatic translation when available. If YouTube returns an empty response, the script may briefly switch the player's caption track to load it. The original stays visible if translation fails. Live streams support live CC or local files. System fullscreen falls back to native CC when overlays are unavailable.
 
@@ -39,7 +41,7 @@ Open **Settings → Personalization → Subtitles** (`设置 → 个性化 → �
 | --- | --- |
 | Playback and volume | Set default speed, volume and adjustment steps. Loop a whole video or a section. Manual volume changes last for the current video. |
 | Quality and formats | Set separate preferences for videos, playlists, embeds, pop-outs and fullscreen. Codec and frame-rate restrictions take effect after a reload and may reduce available resolutions. |
-| Scrolling comments | Enable `评论弹幕` to cycle through up to 100 top-level comments or show incoming live chat. Adjust size, opacity, speed, density and placement. Regular comments aren't tied to timestamps. |
+| Scrolling comments | Turn on **Enable scrolling comments** to cycle through up to 100 top-level comments or show incoming live chat. Adjust size, opacity, speed, density and placement. Regular comments aren't tied to timestamps. |
 | Mini player and navigation | Keep a draggable player in view while scrolling, pop the video out into a separate window, or open video links in a new foreground tab. |
 | Appearance and toolbar | Reorder and position buttons, choose a dark or custom theme, add CSS and hide page elements. |
 | Settings and backups | Customize shortcuts, sync preferences across tabs and import or export JSON. Backups exclude subtitle text, local files, searches and timing offsets. |
@@ -55,9 +57,9 @@ Open **Settings → Personalization → Subtitles** (`设置 → 个性化 → �
 
 ## Troubleshooting
 
-- **Empty subtitle list?** Check that the video has CC, wait for ads to finish and select `重新读取` (retry). If the timeline is unavailable, try a local file.
-- **Want native CC back?** Turn off bilingual mode, remove local files, reset the offset and select `原生` (native), or disable subtitle enhancements altogether.
-- **Actions firing twice?** Temporarily disable other scripts or extensions that control the same feature and reload. Open `备份与诊断` (Backup and diagnostics) for runtime details.
+- **Empty subtitle list?** Check that the video has CC, wait for ads to finish and select **Reload subtitles**. If the timeline is unavailable, try a local file.
+- **Want native CC back?** Turn off bilingual mode, remove local files, reset the offset and select **YouTube default**, or disable subtitle enhancements altogether.
+- **Actions firing twice?** Temporarily disable other scripts or extensions that control the same feature and reload. Open **Backup & diagnostics** for runtime details.
 
 ## Local development
 

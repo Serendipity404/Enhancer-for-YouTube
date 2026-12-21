@@ -1,3 +1,5 @@
+import { computed } from "vue";
+import { label, locale } from "./i18n";
 import { commands, subtitleCards, type Field } from "./config";
 
 export const commandIcons: Record<string, string> = {
@@ -55,7 +57,7 @@ export function commandHint(key: string) {
     filters: "点击切换滤镜，右键打开滤镜设置",
     reverse: "点击反转播放列表，右键反转并弹出",
   };
-  return commands[key] + (extras[key] ? " · " + extras[key] : "");
+  return label(commands[key]) + (extras[key] ? " · " + label(extras[key]) : "");
 }
 export const navigationGroups = [
   {
@@ -421,14 +423,13 @@ const qualityNames: Record<string, string> = {
   small: "240p",
   tiny: "144p",
 };
+const displayNames = computed(() => new Intl.DisplayNames(locale.value, { type: "language" }));
 export function optionLabel(key: string, value: string) {
-  if (key==='subLanguage'||key==='subTarget') {
-    if(value==='跟随 YouTube') return value;
-    return new Intl.DisplayNames('zh-CN',{type:'language'}).of(value) || value;
-  }
-  return (
+  if ((key === "subLanguage" || key === "subTarget") && value !== "跟随 YouTube")
+    return displayNames.value.of(value) || value;
+  return label(
     optionNames[key]?.[value] ||
     (key.startsWith("quality") ? qualityNames[value] : undefined) ||
-    value
+    value,
   );
 }

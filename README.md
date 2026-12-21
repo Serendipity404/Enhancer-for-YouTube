@@ -14,7 +14,9 @@
 2. 打开 [Greasy Fork 脚本页](https://greasyfork.org/zh-CN/scripts/609294)，点击「安装此脚本」，在管理器中确认安装。
 3. 刷新 YouTube 视频页，点击播放器工具栏的齿轮。隐藏工具栏后，也能从脚本管理器菜单打开「YouTube 增强设置」。
 
-脚本界面为简体中文。**字幕增强和评论弹幕默认关闭**，可在「个性化」中分别开启。已在桌面 Chrome 和 Firefox Android 上测试，详见 [Android 测试记录](FIREFOX-ANDROID.md)。
+界面默认跟随 YouTube 的显示语言，未匹配时使用简体中文。可在设置面板顶部切换 **English、简体中文、繁體中文、日本語**，或选择「跟随 YouTube」恢复自动识别。界面语言不影响字幕首选语言和翻译目标。
+
+**字幕增强和评论弹幕默认关闭**，可在「个性化」中分别开启。已在桌面 Chrome 和 Firefox Android 上测试，详见 [Android 测试记录](FIREFOX-ANDROID.md)。
 
 ## 用双语字幕看视频
 

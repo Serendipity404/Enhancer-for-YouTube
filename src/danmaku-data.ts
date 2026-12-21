@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 // Site payload parsing only. Never render server strings as HTML.
 export interface DanmakuMessage {
   id: string;
@@ -38,7 +40,7 @@ export function textOf(value: unknown): string {
           : run.emoji
             ? list(run.emoji.shortcuts)[0] ||
               run.emoji.image?.accessibility?.accessibilityData?.label ||
-              "[表情]"
+              t("[表情]")
             : "",
       )
       .join(""),
@@ -221,7 +223,7 @@ export function domChatAction(element: Element): ChatAction | null {
       return (
         (node as Element).getAttribute("alt") ||
         (node as Element).getAttribute("aria-label") ||
-        "[表情]"
+        t("[表情]")
       );
     return [...node.childNodes].map(read).join("");
   }

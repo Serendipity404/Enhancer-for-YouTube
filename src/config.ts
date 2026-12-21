@@ -1,4 +1,5 @@
 import { enhancedPresets, deepPresets } from "./themes";
+import { label, languageNames, t } from "./i18n";
 export type Value = string | number | boolean;
 export interface Field {
   key: string;
@@ -436,14 +437,19 @@ export const groups: { title: string; fields: Field[] }[] = [
     ],
   },
 ];
-export const fields = groups.flatMap((g) => g.fields);
+// The language picker is always available in the panel header.
+export const languageField = select("uiLanguage", "界面语言", "auto", [
+  "auto",
+  ...Object.keys(languageNames),
+]);
+export const fields = [languageField, ...groups.flatMap((g) => g.fields)];
 export type Settings = Record<string, Value>;
 export const defaults: Settings = Object.fromEntries(
   fields.map((f) => [f.key, f.value]),
 );
 export function normalize(raw: unknown, strict = false): Settings {
   if (!raw || typeof raw !== "object" || Array.isArray(raw))
-    throw new Error("配置必须是 JSON 对象");
+    throw new Error(t("配置必须是 JSON 对象"));
   const input = { ...(raw as Record<string, unknown>) };
   if (input.filter !== undefined && input.brightness === undefined)
     input.brightness = input.filter;
@@ -474,7 +480,7 @@ export function normalize(raw: unknown, strict = false): Settings {
     if (f.options) valid = valid && f.options.includes(String(val));
     if (f.type === "color") valid = valid && /^#[\da-f]{6}$/i.test(String(val));
     if (!valid) {
-      if (strict) throw new Error(`配置项无效：${f.label}`);
+      if (strict) throw new Error(t("配置项无效：{field}", { field: label(f.label) }));
       continue;
     }
     out[f.key] = val as Value;
@@ -484,12 +490,12 @@ export function normalize(raw: unknown, strict = false): Settings {
     !speedList.length ||
     speedList.some((v) => !Number.isFinite(v) || v < 0.07 || v > 16)
   )
-    throw new Error("倍速列表必须介于 0.07 至 16");
+    throw new Error(t("倍速列表必须介于 0.07 至 16"));
   let shortcuts: unknown;
   try {
     shortcuts = JSON.parse(String(out.shortcuts));
   } catch {
-    throw new Error("快捷键必须是 JSON 对象");
+    throw new Error(t("快捷键必须是 JSON 对象"));
   }
   if (
     !shortcuts ||
@@ -502,9 +508,9 @@ export function normalize(raw: unknown, strict = false): Settings {
         typeof v !== "string",
     )
   )
-    throw new Error("快捷键动作或按键无效");
+    throw new Error(t("快捷键动作或按键无效"));
   const keys = Object.values(shortcuts).filter(Boolean);
-  if (new Set(keys).size !== keys.length) throw new Error("快捷键重复");
+  if (new Set(keys).size !== keys.length) throw new Error(t("快捷键重复"));
   out.controls = String(out.controls)
     .split(",")
     .filter((k) => commands[k])
@@ -512,8 +518,13 @@ export function normalize(raw: unknown, strict = false): Settings {
   return out;
 }
 export function parseBackup(text: string): Settings {
-  const raw = JSON.parse(text);
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new Error(t("备份不是有效的 JSON"));
+  }
   if (raw?.version !== undefined && raw.version !== 1)
-    throw new Error("不支持的配置版本");
+    throw new Error(t("不支持的配置版本"));
   return normalize(raw?.settings ?? raw, true);
 }

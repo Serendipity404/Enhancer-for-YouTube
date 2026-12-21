@@ -19,7 +19,8 @@ import {
   importSettings,
   resetSettings,
 } from "./store";
-import { groups, commands, normalize, qualities, type Field } from "./config";
+import { groups, commands, languageField, normalize, qualities, type Field } from "./config";
+import { errorText, label as translate, languageNames, locale, t } from "./i18n";
 import { action, download, manualVolume } from "./actions";
 import { video } from "./player";
 import { toolbarTarget } from "./runtime";
@@ -106,9 +107,9 @@ function contextAction(key: string) {
 async function copyBackup() {
   try {
     await navigator.clipboard.writeText(exportSettings());
-    notify("备份已复制", "success", "settings");
+    notify(t("备份已复制"), "success", "settings");
   } catch {
-    notify("无法访问剪贴板，请显示备份后手动复制", "error", "settings");
+    notify(t("无法访问剪贴板，请显示备份后手动复制"), "error", "settings");
   }
 }
 const backup = ref(""),
@@ -152,6 +153,15 @@ watch(
   },
 );
 watch(toolbarTarget, hideTooltip);
+watch(locale, () => {
+  hideTooltip();
+  error.value = "";
+  if (diag.value) diagnostics();
+}, { flush: "post" });
+watch([locale, () => ui.tab, () => ui.open], () => {
+  panel.value?.querySelector<HTMLElement>('.tabs [aria-current="page"]')
+    ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+}, { flush: "post" });
 const messagePlace = computed(() => {
   if (
     (ui.messagePlace === "settings" && !ui.open) ||
@@ -365,7 +375,7 @@ function change(f: Field, e: Event) {
     s[f.key] = valid[f.key];
     error.value = "";
   } catch (e) {
-    error.value = String(e);
+    error.value = errorText(e);
     el.value = String(s[f.key]);
   }
 }
@@ -381,7 +391,7 @@ function loadBackup() {
     importSettings(backup.value);
     error.value = "";
   } catch (e) {
-    error.value = String(e);
+    error.value = errorText(e);
   }
 }
 async function file(e: Event) {
@@ -391,7 +401,7 @@ async function file(e: Event) {
       backup.value = await f.text();
       loadBackup();
     } catch (e) {
-      notify(`读取备份失败：${String(e)}`, "error", "settings");
+      notify(t("读取备份失败：{error}", { error: errorText(e) }), "error", "settings");
     }
   }
 }
@@ -409,20 +419,20 @@ function setLoop() {
     !Number.isFinite(ui.loopEnd) ||
     ui.loopStart < 0
   ) {
-    notify("请输入有效的循环时间，起点不能小于 0", "error", "loop");
+    notify(t("请输入有效的循环时间，起点不能小于 0"), "error", "loop");
     return;
   }
   if (ui.loopEnd <= ui.loopStart) {
-    notify("循环终点必须大于起点", "error", "loop");
+    notify(t("循环终点必须大于起点"), "error", "loop");
     return;
   }
   const v = video();
   if (!v) {
-    notify("当前页面没有视频", "error", "loop");
+    notify(t("当前页面没有视频"), "error", "loop");
     return;
   }
   if (Number.isFinite(v.duration) && ui.loopEnd > v.duration) {
-    notify("循环终点超过视频长度", "error", "loop");
+    notify(t("循环终点超过视频长度"), "error", "loop");
     return;
   }
   ui.abLoop = true;
@@ -466,7 +476,7 @@ function capture(key: string, e: KeyboardEvent) {
     ).shortcuts;
     error.value = "";
   } catch (e) {
-    error.value = String(e);
+    error.value = errorText(e);
   }
 }
 const hues = Array.from({ length: 14 }, (_, i) => Math.round((i * 360) / 14)),
@@ -560,7 +570,8 @@ onBeforeUnmount(() => {
     <nav
       class="toolbar"
       :class="{ centered: s.toolbarCentered, autohide: s.toolbarAutohide }"
-      aria-label="YouTube 增强工具栏"
+      :lang="locale"
+      :aria-label="t('YouTube 增强工具栏')"
     >
       <div class="toolbar-dock">
         <template v-for="(key, index) in controls" :key="key">
@@ -579,8 +590,8 @@ onBeforeUnmount(() => {
             :aria-pressed="active(key)"
             :aria-label="
               key === 'speed'
-                ? `默认倍速，当前 ${ui.speed.toFixed(2)} 倍`
-                : commands[key]
+                ? t('默认倍速，当前 {speed} 倍', { speed: ui.speed.toFixed(2) })
+                : translate(commands[key])
             "
             @click="
               hideTooltip();
@@ -611,7 +622,7 @@ onBeforeUnmount(() => {
           <button
             ref="speedTrigger"
             class="speed-trigger"
-            :aria-label="`播放倍速，当前 ${ui.speed.toFixed(2)} 倍`"
+            :aria-label="t('播放倍速，当前 {speed} 倍', { speed: ui.speed.toFixed(2) })"
             aria-haspopup="menu"
             :aria-expanded="speedOpen"
             :aria-controls="speedOpen ? 'ye-speed-menu' : undefined"
@@ -630,7 +641,7 @@ onBeforeUnmount(() => {
             :popover="supportsSpeedPopover ? 'manual' : undefined"
             :style="speedMenuPosition || { visibility: 'hidden' }"
             role="menu"
-            aria-label="播放倍速预设"
+            :aria-label="t('播放倍速预设')"
           >
             <button
               v-for="(n, index) in speedOptions"
@@ -650,7 +661,7 @@ onBeforeUnmount(() => {
           ref="touchTrigger"
           class="tool touch-only"
           aria-haspopup="dialog"
-          aria-label="音量与更多播放控制"
+          :aria-label="t('音量与更多播放控制')"
           @click="openTouchControls"
         >
           <UiIcon name="volume" />
@@ -659,7 +670,7 @@ onBeforeUnmount(() => {
           v-if="!s.speedEnabled && showSpeed"
           class="speed-value"
           data-testid="current-speed"
-          aria-label="当前倍速"
+          :aria-label="t('当前倍速')"
         >{{ ui.speed.toFixed(2) }}×</output>
       </div>
       <span
@@ -677,7 +688,7 @@ onBeforeUnmount(() => {
       class="panel"
       role="dialog"
       aria-modal="true"
-      aria-label="YouTube 增强设置"
+      :aria-label="t('YouTube 增强设置')"
       @keydown.esc="ui.open = false"
       @keydown.tab="trapFocus"
     >
@@ -686,28 +697,39 @@ onBeforeUnmount(() => {
           <span class="brand-mark"><UiIcon name="play" /></span>
           <div>
             <div class="brand-title">
-              <h2>YouTube 增强</h2>
+              <h2>{{ t('YouTube 增强') }}</h2>
               <span class="version">{{ VERSION }}</span>
             </div>
           </div>
         </div>
+        <select
+          class="language-picker"
+          :data-setting="languageField.key"
+          :aria-label="t('界面语言')"
+          :title="t('界面语言')"
+          :value="s.uiLanguage"
+          @change="change(languageField, $event)"
+        >
+          <option value="auto">{{ t('跟随 YouTube') }}</option>
+          <option v-for="(name, code) in languageNames" :key="code" :lang="code" :value="code">{{ name }}</option>
+        </select>
         <button
           class="icon-button"
           data-testid="close-settings"
-          aria-label="关闭设置"
+          :aria-label="t('关闭设置')"
           @click="ui.open = false"
         >
           <UiIcon name="close" />
         </button>
       </header>
       <div class="body">
-        <nav class="tabs" aria-label="设置分类">
+        <nav class="tabs" :aria-label="t('设置分类')">
           <div
             v-for="nav in navigationGroups"
             :key="nav.title"
             class="nav-section"
           >
-            <p class="nav-heading">{{ nav.title }}</p>
+            <p class="nav-heading">{{ translate(nav.title) }}</p>
             <button
               v-for="tab in nav.tabs"
               :key="tab"
@@ -715,14 +737,14 @@ onBeforeUnmount(() => {
               :aria-current="ui.tab === tab ? 'page' : undefined"
               @click="ui.tab = tab"
             >
-              <UiIcon :name="tabMeta[tab]!.icon" /><span>{{ tab }}</span>
+              <UiIcon :name="tabMeta[tab]!.icon" /><span>{{ translate(tab) }}</span>
             </button>
           </div>
         </nav>
         <main ref="content" class="content">
           <div class="page-heading">
-            <h3>{{ ui.tab }}</h3>
-            <p>{{ tabMeta[ui.tab]?.description }}</p>
+            <h3>{{ translate(ui.tab) }}</h3>
+            <p>{{ translate(tabMeta[ui.tab]?.description || '') }}</p>
           </div>
           <p v-if="error" class="error validation-error" role="alert">
             <UiIcon name="warning" />{{ error }}
@@ -730,7 +752,7 @@ onBeforeUnmount(() => {
           <p v-if="ui.tab === '画质与格式'" class="status-note" role="status">
             {{
               ui.qualityStatus ||
-              "画质取决于视频实际提供的格式；编码与帧率选项需刷新页面。"
+              t("画质取决于视频实际提供的格式；编码与帧率选项需刷新页面。")
             }}
           </p>
           <div class="card-grid">
@@ -749,7 +771,7 @@ onBeforeUnmount(() => {
                 :is="section.advanced ? 'summary' : 'header'"
                 class="card-heading"
                 ><UiIcon :name="section.icon" />
-                <h4>{{ section.title }}</h4>
+                <h4>{{ translate(section.title) }}</h4>
                 <UiIcon
                   v-if="section.advanced"
                   name="chevron"
@@ -773,15 +795,14 @@ onBeforeUnmount(() => {
                   {{ ui.danmakuStatus }}
                 </p>
                 <p class="field-hint">
-                  直播优先跟随原生聊天；隐藏或未加载聊天时使用站点轮询，可能有数秒延迟。直播回看不做时间同步；原生画中画和独立
-                  Shorts 页暂不支持。
+                  {{ t('直播优先跟随原生聊天；隐藏或未加载聊天时使用站点轮询，可能有数秒延迟。直播回看不做时间同步；原生画中画和独立 Shorts 页暂不支持。') }}
                 </p>
                 <div class="card-actions">
                   <button
                     :disabled="!s.danmakuEnabled"
                     @click="ui.danmakuRetry++"
                   >
-                    <UiIcon name="refresh" />重新读取弹幕来源
+                    <UiIcon name="refresh" />{{ t('重新读取弹幕来源') }}
                   </button>
                 </div>
               </div>
@@ -789,7 +810,7 @@ onBeforeUnmount(() => {
                 v-if="ui.tab === '音量与倍速' && section.title === '播放倍速'"
                 class="preset-row"
               >
-                <span class="preset-label">常用预设</span
+                <span class="preset-label">{{ t('常用预设') }}</span
                 ><button
                   v-for="(n, index) in speedOptions"
                   :key="index"
@@ -805,7 +826,7 @@ onBeforeUnmount(() => {
                 class="theme-presets"
               >
                 <p v-if="s.themeMode === 'deep'" class="field-hint">
-                  18 种同名风格为独立配色实现，不包含第三方主题文件。
+                  {{ t('18 种同名风格为独立配色实现，不包含第三方主题文件。') }}
                 </p>
                 <figure
                   v-if="themePreview"
@@ -815,9 +836,9 @@ onBeforeUnmount(() => {
                     color: themePreview.textColor,
                     borderColor: themePreview.hoverColor,
                   }"
-                  aria-label="网站主题配色预览"
+                  :aria-label="t('网站主题配色预览')"
                 >
-                  <figcaption>网站配色预览</figcaption>
+                  <figcaption>{{ t('网站配色预览') }}</figcaption>
                   <div class="theme-preview-body">
                     <div
                       class="theme-preview-player"
@@ -833,9 +854,9 @@ onBeforeUnmount(() => {
                       </span>
                     </div>
                     <div class="theme-preview-copy">
-                      <strong>视频标题</strong>
+                      <strong>{{ t('视频标题') }}</strong>
                       <span :style="{ color: themePreview.mutedColor }"
-                        >频道名称</span
+                        >{{ t('频道名称') }}</span
                       >
                     </div>
                   </div>
@@ -846,7 +867,7 @@ onBeforeUnmount(() => {
                   "
                   class="field-hint"
                 >
-                  自由色相 · 14 色 × 4 明暗层次
+                  {{ t('自由色相 · 14 色 × 4 明暗层次') }}
                 </p>
                 <div
                   v-if="
@@ -859,7 +880,7 @@ onBeforeUnmount(() => {
                     :key="h"
                     class="swatch"
                     :style="{ background: `hsl(${h} 85% 58%)` }"
-                    :aria-label="`主题色相 ${h}`"
+                    :aria-label="t('主题色相 {hue}', { hue: h })"
                     :aria-pressed="Number(s.themeHue) === h"
                     @click="
                       s.themeHue = h;
@@ -877,7 +898,7 @@ onBeforeUnmount(() => {
                   data-action="reset-theme-colors"
                   @click="resetThemeColors"
                 >
-                  重置 7 项配色
+                  {{ t('重置 7 项配色') }}
                 </button>
               </div>
               <div
@@ -889,10 +910,10 @@ onBeforeUnmount(() => {
                   @click="ui.filters = !ui.filters"
                 >
                   <UiIcon name="sliders" />{{
-                    ui.filters ? "关闭滤镜" : "启用滤镜"
+                    t(ui.filters ? "关闭滤镜" : "启用滤镜")
                   }}</button
                 ><button @click="resetFilters">
-                  <UiIcon name="refresh" />重置滤镜
+                  <UiIcon name="refresh" />{{ t('重置滤镜') }}
                 </button>
               </div>
               <div
@@ -900,11 +921,11 @@ onBeforeUnmount(() => {
                 class="card-actions"
               >
                 <button @click="action('cinema')">
-                  <UiIcon name="cinema" />预览影院模式</button
+                  <UiIcon name="cinema" />{{ t('预览影院模式') }}</button
                 ><button @click="action('popup')">
-                  <UiIcon name="external" />弹出播放器</button
+                  <UiIcon name="external" />{{ t('弹出播放器') }}</button
                 ><button @click="action('pip')">
-                  <UiIcon name="pip" />画中画
+                  <UiIcon name="pip" />{{ t('画中画') }}
                 </button>
               </div>
               <div
@@ -917,11 +938,11 @@ onBeforeUnmount(() => {
                   :class="{ selected: controls.includes(String(key)) }"
                   ><input
                     type="checkbox"
-                    :aria-label="label"
+                    :aria-label="translate(label)"
                     :checked="controls.includes(String(key))"
                     @change="toggleControl(String(key))"
                   /><UiIcon :name="commandIcons[String(key)]!" /><span>{{
-                    label
+                    translate(label)
                   }}</span></label
                 >
               </div>
@@ -931,20 +952,20 @@ onBeforeUnmount(() => {
                 "
                 ><div class="card-actions">
                   <button @click="action('script', 'settings')">
-                    <UiIcon name="play" />执行已保存脚本
+                    <UiIcon name="play" />{{ t('执行已保存脚本') }}
                   </button>
                 </div></template
               >
               <template v-if="section.special === 'shortcuts'"
                 ><p class="field-hint shortcut-hint">
-                  点击按键框录入，退格键清除。快捷键仅在当前页面生效，输入时不拦截。
+                  {{ t('点击按键框录入，退格键清除。快捷键仅在当前页面生效，输入时不拦截。') }}
                 </p>
                 <a
                   class="reference-link"
                   href="https://www.mrfdev.com/youtube-keyboard-shortcuts"
                   target="_blank"
                   rel="noopener"
-                  >YouTube 原生快捷键说明 <UiIcon name="external"
+                  >{{ t('YouTube 原生快捷键说明') }} <UiIcon name="external"
                 /></a>
                 <div class="shortcut-grid">
                   <div
@@ -954,24 +975,24 @@ onBeforeUnmount(() => {
                   >
                     <label :for="`key-${key}`"
                       ><UiIcon :name="commandIcons[String(key)]!" />{{
-                        label
+                        translate(label)
                       }}</label
                     ><input
                       :id="`key-${key}`"
                       :value="shortcutMap[key] || ''"
                       readonly
-                      placeholder="点击录入"
+                      :placeholder="t('点击录入')"
                       @keydown="capture(String(key), $event)"
                     />
                   </div>
                   <div v-for="q in qualities" :key="q" class="shortcut-row">
                     <label :for="`key-quality-${q}`"
-                      >画质 {{ optionLabel("quality", q) }}</label
+                      >{{ t('画质 {quality}', { quality: optionLabel('quality', q) }) }}</label
                     ><input
                       :id="`key-quality-${q}`"
                       readonly
                       :value="shortcutMap[`quality:${q}`] || ''"
-                      placeholder="点击录入"
+                      :placeholder="t('点击录入')"
                       @keydown="capture(`quality:${q}`, $event)"
                     />
                   </div></div
@@ -981,10 +1002,10 @@ onBeforeUnmount(() => {
               <section class="settings-card card-wide">
                 <header class="card-heading">
                   <UiIcon name="archive" />
-                  <h4>备份导入导出</h4>
+                  <h4>{{ t('备份导入导出') }}</h4>
                 </header>
                 <p class="field-hint">
-                  将偏好保存为 JSON 文件，或迁移到另一台设备。
+                  {{ t('将偏好保存为 JSON 文件，或迁移到另一台设备。') }}
                 </p>
                 <div class="card-actions">
                   <button
@@ -995,57 +1016,57 @@ onBeforeUnmount(() => {
                       )
                     "
                   >
-                    <UiIcon name="download" />下载备份</button
+                    <UiIcon name="download" />{{ t('下载备份') }}</button
                   ><button @click="copyBackup">
-                    <UiIcon name="copy" />复制备份</button
-                  ><button @click="backup = exportSettings()">显示备份</button
+                    <UiIcon name="copy" />{{ t('复制备份') }}</button
+                  ><button @click="backup = exportSettings()">{{ t('显示备份') }}</button
                   ><label class="file-button"
-                    ><UiIcon name="upload" />导入文件<input
+                    ><UiIcon name="upload" />{{ t('导入文件') }}<input
                       type="file"
                       accept="application/json,.json"
-                      aria-label="导入配置文件"
+                      :aria-label="t('导入配置文件')"
                       @change="file"
                   /></label>
                 </div>
-                <label for="backup-json" class="code-label">备份 JSON</label
+                <label for="backup-json" class="code-label">{{ t('备份 JSON') }}</label
                 ><textarea
                   id="backup-json"
                   v-model="backup"
                   rows="8"
-                  aria-label="备份 JSON"
+                  :aria-label="t('备份 JSON')"
                   spellcheck="false"
                 />
                 <div class="card-actions">
                   <button class="primary" @click="loadBackup">
-                    <UiIcon name="upload" />导入 JSON
+                    <UiIcon name="upload" />{{ t('导入 JSON') }}
                   </button>
                 </div>
               </section>
               <section class="settings-card card-wide">
                 <header class="card-heading">
                   <UiIcon name="refresh" />
-                  <h4>恢复默认值</h4>
+                  <h4>{{ t('恢复默认值') }}</h4>
                 </header>
                 <p class="field-hint">
-                  覆盖当前设置。建议先下载备份，以便恢复自己的偏好。
+                  {{ t('覆盖当前设置。建议先下载备份，以便恢复自己的偏好。') }}
                 </p>
                 <div class="card-actions">
                   <button class="danger-button" @click="resetSettings">
-                    恢复默认值
+                    {{ t('恢复默认值') }}
                   </button>
                 </div>
               </section>
               <section class="settings-card card-wide">
                 <header class="card-heading">
                   <UiIcon name="tools" />
-                  <h4>运行诊断</h4>
+                  <h4>{{ t('运行诊断') }}</h4>
                 </header>
                 <p class="field-hint">
-                  截图、弹出窗口和画中画权限仍由浏览器及 YouTube 决定。
+                  {{ t('截图、弹出窗口和画中画权限仍由浏览器及 YouTube 决定。') }}
                 </p>
                 <div class="card-actions">
                   <button @click="diagnostics">
-                    <UiIcon name="refresh" />刷新诊断
+                    <UiIcon name="refresh" />{{ t('刷新诊断') }}
                   </button>
                 </div>
                 <pre v-if="diag" class="diagnostic">{{ diag }}</pre>
@@ -1057,7 +1078,7 @@ onBeforeUnmount(() => {
       <footer class="footer">
         <div>
           <span class="saved"
-            ><UiIcon name="check" />修改后自动保存，无需另存</span
+            ><UiIcon name="check" />{{ t('修改后自动保存，无需另存') }}</span
           >
           <div
             class="inline-feedback"
@@ -1068,28 +1089,28 @@ onBeforeUnmount(() => {
             {{ messagePlace === "settings" ? ui.message : "" }}
           </div>
         </div>
-        <button class="primary" @click="ui.open = false">完成</button>
+        <button class="primary" @click="ui.open = false">{{ t('完成') }}</button>
       </footer>
     </section>
   </div>
   <div v-if="touchControlsOpen" class="overlay" @click.self="closeTouchControls()">
-    <section class="loop touch-controls" role="dialog" aria-label="播放控制" aria-modal="true"
+    <section class="loop touch-controls" role="dialog" :aria-label="t('播放控制')" aria-modal="true"
       @keydown.esc="closeTouchControls()" @keydown.tab="trapFocus">
       <header class="loop-heading">
-        <h3>播放控制</h3>
-        <button ref="touchClose" class="icon-button" aria-label="关闭播放控制" @click="closeTouchControls()">
+        <h3>{{ t('播放控制') }}</h3>
+        <button ref="touchClose" class="icon-button" :aria-label="t('关闭播放控制')" @click="closeTouchControls()">
           <UiIcon name="close" />
         </button>
       </header>
-      <label for="ye-touch-volume">音量 {{ touchVolume }}%</label>
+      <label for="ye-touch-volume">{{ t('音量 {volume}%', { volume: touchVolume }) }}</label>
       <div class="touch-volume">
-        <button aria-label="降低音量" @click="changeTouchVolume(-Number(s.volumeStep))">−</button>
+        <button :aria-label="t('降低音量')" @click="changeTouchVolume(-Number(s.volumeStep))">−</button>
         <input id="ye-touch-volume" type="range" min="0" max="100" :value="touchVolume" @input="setTouchVolume" />
-        <button aria-label="提高音量" @click="changeTouchVolume(Number(s.volumeStep))">+</button>
+        <button :aria-label="t('提高音量')" @click="changeTouchVolume(Number(s.volumeStep))">+</button>
       </div>
       <div class="touch-actions">
         <button v-for="[key, label] in touchActions" :key="key"
-          @click="closeTouchControls(key !== 'filtersPanel'); action(key)">{{ label }}</button>
+          @click="closeTouchControls(key !== 'filtersPanel'); action(key)">{{ t(label) }}</button>
       </div>
     </section>
   </div>
@@ -1097,33 +1118,33 @@ onBeforeUnmount(() => {
     v-if="ui.loopOpen"
     class="loop"
     role="dialog"
-    aria-label="循环设置"
+    :aria-label="t('循环设置')"
     @keydown.esc="ui.loopOpen = false"
   >
     <header class="loop-heading">
       <div class="app-brand">
         <span class="brand-mark"><UiIcon name="loop" /></span>
         <div>
-          <h3>循环设置</h3>
-          <p class="field-hint">重复播放整段视频，或指定一个区间</p>
+          <h3>{{ t('循环设置') }}</h3>
+          <p class="field-hint">{{ t('重复播放整段视频，或指定一个区间') }}</p>
         </div>
       </div>
       <button
         class="icon-button"
-        aria-label="关闭循环设置"
+        :aria-label="t('关闭循环设置')"
         @click="ui.loopOpen = false"
       >
         <UiIcon name="close" />
       </button>
     </header>
     <div class="field loop-toggle">
-      <label for="whole-loop">整段循环</label
+      <label for="whole-loop">{{ t('整段循环') }}</label
       ><label class="switch"
         ><input
           id="whole-loop"
           type="checkbox"
           role="switch"
-          aria-label="整段循环"
+          :aria-label="t('整段循环')"
           v-model="ui.loop"
           @change="ui.abLoop = false" /><span
           class="track"
@@ -1133,7 +1154,7 @@ onBeforeUnmount(() => {
     </div>
     <div class="loop-points">
       <div class="point">
-        <label for="loop-start">起点（秒）</label>
+        <label for="loop-start">{{ t('起点（秒）') }}</label>
         <div class="time-input">
           <input
             id="loop-start"
@@ -1147,13 +1168,13 @@ onBeforeUnmount(() => {
                 ui.loopStart + ($event.deltaY < 0 ? 0.1 : -0.1),
               )
             "
-          /><span class="time-unit">秒</span
+          /><span class="time-unit">{{ t('秒') }}</span
           ><button
             class="icon-button"
-            aria-label="使用当前播放时间作为起点"
+            :aria-label="t('使用当前播放时间作为起点')"
             @click="loopNow('loopStart')"
-            @mouseenter="showTooltip($event, '使用当前播放时间作为起点')"
-            @focus="showTooltip($event, '使用当前播放时间作为起点')"
+            @mouseenter="showTooltip($event, t('使用当前播放时间作为起点'))"
+            @focus="showTooltip($event, t('使用当前播放时间作为起点'))"
             @mouseleave="hideTooltip"
             @blur="hideTooltip"
           >
@@ -1162,7 +1183,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div class="point">
-        <label for="loop-end">终点（秒）</label>
+        <label for="loop-end">{{ t('终点（秒）') }}</label>
         <div class="time-input">
           <input
             id="loop-end"
@@ -1176,13 +1197,13 @@ onBeforeUnmount(() => {
                 ui.loopEnd + ($event.deltaY < 0 ? 0.1 : -0.1),
               )
             "
-          /><span class="time-unit">秒</span
+          /><span class="time-unit">{{ t('秒') }}</span
           ><button
             class="icon-button"
-            aria-label="使用当前播放时间作为终点"
+            :aria-label="t('使用当前播放时间作为终点')"
             @click="loopNow('loopEnd')"
-            @mouseenter="showTooltip($event, '使用当前播放时间作为终点')"
-            @focus="showTooltip($event, '使用当前播放时间作为终点')"
+            @mouseenter="showTooltip($event, t('使用当前播放时间作为终点'))"
+            @focus="showTooltip($event, t('使用当前播放时间作为终点'))"
             @mouseleave="hideTooltip"
             @blur="hideTooltip"
           >
@@ -1197,18 +1218,18 @@ onBeforeUnmount(() => {
       ><span>{{ Number(ui.loopEnd).toFixed(1) }}s</span>
     </div>
     <div class="loop-summary">
-      <span>区间时长</span
+      <span>{{ t('区间时长') }}</span
       ><strong
-        >{{ Math.max(0, ui.loopEnd - ui.loopStart).toFixed(1) }} 秒</strong
+        >{{ Math.max(0, ui.loopEnd - ui.loopStart).toFixed(1) }} {{ t('秒') }}</strong
       >
     </div>
     <button class="primary loop-primary" @click="setLoop">
       <UiIcon :name="ui.abLoop ? 'stop' : 'play'" />{{
-        ui.abLoop ? "停止区间循环" : "开始区间循环"
+        t(ui.abLoop ? "停止区间循环" : "开始区间循环")
       }}
     </button>
     <p class="loop-help">
-      <UiIcon name="mouse" />在时间输入框上滚轮微调，每次 0.1 秒
+      <UiIcon name="mouse" />{{ t('在时间输入框上滚轮微调，每次 0.1 秒') }}
     </p>
     <p
       class="inline-feedback"
@@ -1222,7 +1243,7 @@ onBeforeUnmount(() => {
   <div role="status" aria-live="polite">
     <div v-if="ui.message && messagePlace === 'toast'" class="toast">
       <UiIcon name="warning" /><span>{{ ui.message }}</span
-      ><button class="icon-button" aria-label="关闭提示" @click="clearNotice">
+      ><button class="icon-button" :aria-label="t('关闭提示')" @click="clearNotice">
         <UiIcon name="close" />
       </button>
     </div>

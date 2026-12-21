@@ -1,4 +1,6 @@
-import { reactive, watch } from "vue";
+import { reactive, shallowReactive, watch } from "vue";
+import { errorText, locale, t } from "./i18n";
+import { languagePreference } from "./i18n/locale";
 import {
   GM_getValue,
   GM_setValue,
@@ -20,6 +22,16 @@ try {
 export type FeedbackLevel = "success" | "info" | "error";
 export type FeedbackPlace = "toolbar" | "settings" | "loop" | "toast";
 export const settings = reactive(initial);
+const stopLanguage = watch(
+  () => settings.uiLanguage,
+  (value) => { languagePreference.value = String(value); },
+  { immediate: true, flush: "sync" },
+);
+// Long-lived status text must follow language changes without reloading media.
+export const statusText = shallowReactive({
+  quality: (): string => "",
+  danmaku: () => t("弹幕已关闭"),
+});
 export const ui = reactive({
   open: false,
   tab: "音量与倍速",
@@ -39,8 +51,8 @@ export const ui = reactive({
   miniClosed: false,
   mini: false,
   diagnostics: false,
-  qualityStatus: "",
-  danmakuStatus: "弹幕已关闭",
+  get qualityStatus() { return statusText.quality(); },
+  get danmakuStatus() { return statusText.danmaku(); },
   danmakuRetry: 0,
   speed: 1,
   volume: 0,
@@ -67,7 +79,7 @@ const configListener = GM_addValueChangeListener(
         remote = true;
         Object.assign(settings, next);
       } catch (e) {
-        notify(`同步配置失败：${String(e)}`, "error", "toast");
+        notify(t("同步配置失败：{error}", { error: errorText(e) }), "error", "toast");
       } finally {
         remote = false;
       }
@@ -80,6 +92,7 @@ export function clearNotice() {
   clearTimeout(messageTimer);
   ui.message = "";
 }
+const stopNotice = watch(locale, clearNotice, { flush: "sync" });
 export function notify(
   message: string,
   level: FeedbackLevel,
@@ -94,19 +107,21 @@ export function notify(
 }
 export function importSettings(text: string) {
   Object.assign(settings, parseBackup(text));
-  notify("配置已导入", "success", "settings");
+  notify(t("配置已导入"), "success", "settings");
 }
 export function exportSettings() {
   return JSON.stringify({ version: 1, settings: settings }, null, 2);
 }
 export function resetSettings() {
   Object.assign(settings, defaults);
-  notify("已恢复默认设置", "success", "settings");
+  notify(t("已恢复默认设置"), "success", "settings");
 }
 
 export function disposeStore() {
   disposed = true;
   clearNotice();
+  stopLanguage();
+  stopNotice();
   stopPersistence();
   GM_removeValueChangeListener(configListener);
 }

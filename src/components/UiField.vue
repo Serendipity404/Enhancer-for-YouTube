@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount } from "vue";
+import { label as translate, t } from "../i18n";
 import type { Field, Value } from "../config";
 import { fieldHints, units, sliders, optionLabel } from "../ui-meta";
 const props = defineProps<{ field: Field; value: Value }>();
 const emit = defineEmits<{ change: [event: Event]; preview:[value:number|string|null] }>();
 const id = computed(() => `ye-${props.field.key}`);
-const hint = computed(() => props.field.hint || fieldHints[props.field.key]);
+const hint = computed(() => translate(props.field.hint || fieldHints[props.field.key] || ""));
 const label = computed(() =>
-  props.field.label.replace(/\s*[（(](%|dB|px)[)）]/g, ""),
+  translate(props.field.label).replace(/\s*[（(](%|dB|px)[)）]/g, ""),
 );
 const slider = computed(() => sliders.has(props.field.key));
 // Preview locally during input; only the native change event commits settings.
@@ -50,7 +51,7 @@ onBeforeUnmount(clearDraft);
         :data-setting="field.key"
         type="checkbox"
         role="switch"
-        :aria-label="field.label"
+        :aria-label="label"
         :aria-describedby="hint ? `${id}-hint` : undefined"
         :checked="!!value"
         @change="emit('change', $event)"
@@ -86,7 +87,7 @@ onBeforeUnmount(clearDraft);
       <input
         v-if="slider"
         type="range"
-        :aria-label="`${label}滑条`"
+        :aria-label="t('{label}滑条', { label })"
         :value="displayValue"
         :min="field.min"
         :max="field.max"

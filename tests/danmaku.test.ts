@@ -130,6 +130,19 @@ describe("弹幕播放器层与清理", () => {
     });
     expect(control.ownsNode(layer)).toBe(true);
   });
+  it("切换界面语言会更新现有弹幕计数，不重启来源", async () => {
+    control.update();
+    await flush();
+    const count = fetcher.mock.calls.length;
+    const layer = host();
+    expect(ui.danmakuStatus).toContain("1 条主评论");
+    settings.uiLanguage = "en";
+    control.update();
+    expect(ui.danmakuStatus).toBe("Video comments · Top-level comments: 1 · Looping");
+    expect(control.snapshot().source?.message).toBe("Top-level comments: 1 · Looping");
+    expect(host()).toBe(layer);
+    expect(fetcher).toHaveBeenCalledTimes(count);
+  });
   it("暂停冻结，不在暂停期间发射；恢复后继续", async () => {
     control.update();
     await flush();

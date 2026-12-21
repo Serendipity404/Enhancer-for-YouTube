@@ -16,7 +16,7 @@ vi.mock("../src/runtime", async () => {
 import App from "../src/App.vue";
 import { toolbarTarget } from "../src/runtime";
 import { defaults, groups } from "../src/config";
-import { settings, ui, notify, clearNotice } from "../src/store";
+import { settings, ui, statusText, notify, clearNotice } from "../src/store";
 import {subtitles} from '../src/subtitles'
 import {action} from '../src/actions'
 import * as actions from '../src/actions'
@@ -75,6 +75,51 @@ afterEach(() => {
 });
 
 describe("界面与操作反馈", () => {
+  it("切换四种界面语言即时更新字幕、工具栏和无障碍名称，保留页面与字幕偏好", async () => {
+    const old = { ...subtitles };
+    try {
+      Object.assign(ui, { tab: "字幕", open: true });
+      Object.assign(settings, { subMode: "自定义", subTarget: "ja", subLanguage: "en" });
+      Object.assign(subtitles, { mode: "原生 CC", status: "", loadedCount: 7 });
+      await flush();
+      const picker = root.querySelector<HTMLSelectElement>('[data-setting="uiLanguage"]')!;
+      expect(picker.value).toBe("auto");
+      expect([...picker.options].map((item) => item.text)).toEqual([
+        "跟随 YouTube", "English", "简体中文", "繁體中文", "日本語",
+      ]);
+      for (const [code, title, mode, shot, count] of [
+        ["en", "Interface language", "Custom", "Take screenshot", "Subtitles loaded: 7."],
+        ["ja", "表示言語", "カスタム", "スクリーンショットを撮る", "7 件の字幕を読み込みました。"],
+        ["zh-Hant", "介面語言", "自訂", "擷取畫面", "已載入 7 段。"],
+        ["zh-Hans", "界面语言", "自定义", "截图", "已加载 7 段。"],
+      ]) {
+        picker.value = code;
+        picker.dispatchEvent(new Event("change"));
+        await flush();
+        expect(ui.tab).toBe("字幕");
+        expect(picker.getAttribute("aria-label")).toBe(title);
+        expect(root.querySelector("#ye-subMode option:checked")?.textContent).toBe(mode);
+        expect(root.querySelector('.subtitle-panel [role="status"]')?.textContent).toContain(count);
+        expect(button("shot").getAttribute("aria-label")).toBe(shot);
+        expect(settings).toMatchObject({ uiLanguage: code, subMode: "自定义", subLanguage: "en", subTarget: "ja" });
+        expect(GM_setValue).toHaveBeenLastCalledWith("config", expect.objectContaining({
+          settings: expect.objectContaining({ uiLanguage: code }),
+        }));
+      }
+    } finally {
+      Object.assign(subtitles, old);
+    }
+  });
+  it("切换语言后操作提示使用新语言", async () => {
+    v.remove();
+    settings.uiLanguage = "en";
+    await action("speed");
+    expect(ui.message).toBe("No video on this page");
+    settings.uiLanguage = "ja";
+    expect(ui.message).toBe("");
+    await action("speed");
+    expect(ui.message).toBe("このページに動画はありません");
+  });
   it("字幕预览响应拖动，应用预设及重置不更改播放选项", async () => {
     Object.assign(ui, { tab: "字幕", open: true });
     settings.subDual = true;
@@ -175,7 +220,7 @@ describe("界面与操作反馈", () => {
       const seen = new Set<string>();
       const collect = () => {
         const keys = [
-          ...root.querySelectorAll<HTMLElement>("[data-setting]"),
+          ...root.querySelectorAll<HTMLElement>(".content [data-setting]"),
         ].map((f) => f.dataset.setting!);
         expect(new Set(keys).size).toBe(keys.length);
         keys.forEach((key) => seen.add(key));
@@ -317,7 +362,14 @@ describe("界面与操作反馈", () => {
     await flush();
     expect(settings.volume).toBe(65);
     expect(input.value).toBe("65");
-    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe("配置项无效：默认音量 (%)");
+    settings.uiLanguage = "ja";
+    await flush();
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+    input.value = "101";
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe("設定が無効です：既定の音量 (%)");
   });
   it("枚举显示中文但保存原始值", async () => {
     ui.open = true;
@@ -484,8 +536,10 @@ describe("界面与操作反馈", () => {
     const close = root.querySelector<HTMLButtonElement>(
       '[data-testid="close-settings"]',
     )!;
+    const first = root.querySelector<HTMLSelectElement>('.language-picker')!;
     const done = root.querySelector<HTMLButtonElement>(".footer > button")!;
-    close.dispatchEvent(
+    first.focus();
+    first.dispatchEvent(
       new KeyboardEvent("keydown", {
         key: "Tab",
         shiftKey: true,
@@ -501,7 +555,7 @@ describe("界面与操作反馈", () => {
         cancelable: true,
       }),
     );
-    expect(root.activeElement).toBe(close);
+    expect(root.activeElement).toBe(first);
     close.click();
     await flush();
     expect(toolbar.activeElement).toBe(button("comments"));
@@ -660,7 +714,7 @@ describe("界面与操作反馈", () => {
   it("弹幕三卡设置、状态和重试入口复用现有设置保存", async () => {
     ui.open = true;
     ui.tab = "评论弹幕";
-    ui.danmakuStatus = "原生聊天 · 已连接直播";
+    statusText.danmaku = () => "原生聊天 · 已连接直播";
     await flush();
     expect(root.querySelectorAll(".settings-card")).toHaveLength(3);
     expect(root.textContent).toContain("原生聊天 · 已连接直播");

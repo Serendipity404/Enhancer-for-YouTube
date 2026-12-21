@@ -1,4 +1,5 @@
-import { watch, shallowRef } from "vue";
+import { watch, watchEffect, shallowRef } from "vue";
+import { locale, t } from "./i18n";
 import {
   GM_setValue,
   GM_addValueChangeListener,
@@ -136,16 +137,21 @@ export function startRuntime(host: HTMLElement) {
     "display:none;position:fixed;z-index:2200;" +
     (mobile ? "" : "background:#000;box-shadow:0 8px 40px #0009;");
   const miniHandle = document.createElement("div");
-  miniHandle.textContent = "拖动小窗";
+  const miniLabel = document.createTextNode("");
   miniHandle.style.cssText =
     `height:${miniHeaderHeight}px;background:#202027;color:#fff;cursor:move;touch-action:none;font:12px system-ui;padding:4px;box-sizing:border-box;`;
   const miniClose = document.createElement("button");
   miniClose.textContent = "×";
-  miniClose.title = "关闭小窗";
-  miniClose.setAttribute("aria-label", "关闭小窗");
+  miniHandle.dir = "ltr";
+  const stopLabels = watchEffect(() => {
+    miniHandle.lang = toolbar.lang = locale.value;
+    miniLabel.data = t("拖动小窗");
+    miniClose.title = t("关闭小窗");
+    miniClose.setAttribute("aria-label", miniClose.title);
+  });
   miniClose.style.cssText =
     `float:right;background:transparent;color:#fff;border:0;cursor:pointer;min-width:${miniHeaderHeight - 8}px;min-height:${miniHeaderHeight - 8}px`;
-  miniHandle.append(miniClose);
+  miniHandle.append(miniLabel, miniClose);
   mini.append(miniHandle);
   document.documentElement.append(mini);
   miniClose.addEventListener(
@@ -706,7 +712,7 @@ export function startRuntime(host: HTMLElement) {
           )
             p.loadPlaylist(queue);
         } catch {
-          notify("弹出播放列表恢复失败", "error", "toast");
+          notify(t("弹出播放列表恢复失败"), "error", "toast");
         }
       }
     }
@@ -847,7 +853,7 @@ export function startRuntime(host: HTMLElement) {
       if (mobile) {
         const newest = [...document.querySelectorAll<HTMLButtonElement>(
           '.engagement-panel-comments-section button[aria-pressed="false"],.engagement-panel-comments-section button[aria-selected="false"]',
-        )].find((button) => /^(newest|最新|最新留言|最新评论)$/i.test(button.textContent?.trim() ?? ""));
+        )].find((button) => /^(newest|最新|最新留言|最新评论|新着順)$/i.test(button.textContent?.trim() ?? ""));
         if (newest && !sortedComments.has(newest)) {
           sortedComments.add(newest);
           newest.click();
@@ -860,7 +866,7 @@ export function startRuntime(host: HTMLElement) {
         const items = menu?.data ?? (sort as any).data?.subMenuItems;
         if (!Array.isArray(items) || sortedComments.has(sort)) continue;
         const index = items.findIndex((item: any) =>
-          /newest|最新/i.test(item.title),
+          /newest|最新|新着順/i.test(item.title),
         );
         const button =
           sort.querySelectorAll<HTMLElement>("tp-yt-paper-item")[index];
@@ -1225,6 +1231,7 @@ export function startRuntime(host: HTMLElement) {
       observer.disconnect();
       toolbarLayoutObserver?.disconnect();
       stopWatch();
+      stopLabels();
       stopVol();
       stopPreviewPlayback();
       stopPreviewMute();

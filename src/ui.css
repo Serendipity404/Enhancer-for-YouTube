@@ -1,6 +1,8 @@
 :host {
   all: initial;
   color-scheme: light;
+  direction: ltr;
+  --ye-font: Inter, system-ui, sans-serif;
   --ye-canvas: #f6f5f3;
   --ye-surface: #fff;
   --ye-soft: #f0efed;
@@ -17,14 +19,18 @@
   --ye-tooltip: #292827;
   --ye-tooltip-text: #fff;
   --ye-shadow: 0 8px 28px #26232126;
-  font:
-    14px/1.55 Inter,
-    "PingFang SC",
-    "Microsoft YaHei",
-    system-ui,
-    sans-serif;
+  font: 14px/1.55 var(--ye-font);
   color: var(--ye-text);
   -webkit-font-smoothing: antialiased;
+}
+:host(:lang(zh-Hans)) {
+  --ye-font: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+:host(:lang(zh-Hant)) {
+  --ye-font: Inter, "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+:host(:lang(ja)) {
+  --ye-font: Inter, "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
 }
 :host([data-dark]),
 :host([data-place="inside"]) {
@@ -158,6 +164,7 @@ a {
 :host([data-touch]) .content {
   overscroll-behavior: contain;
 }
+:host([data-touch]) .language-picker,
 :host([data-touch]) .header .icon-button,
 :host([data-touch]) .tabs button,
 :host([data-touch]) .speed-menu button,
@@ -188,8 +195,16 @@ a {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   padding: 0 22px;
   border-bottom: 1px solid var(--ye-line);
+}
+.language-picker {
+  margin-left: auto;
+  flex-shrink: 0;
+  max-width: 50%;
+  font-size: 12px;
+  cursor: pointer;
 }
 .app-brand {
   display: flex;
@@ -380,6 +395,7 @@ a {
 .field-copy {
   min-width: 0;
   flex: 1;
+  overflow-wrap: anywhere;
 }
 .field-copy > label,
 .field > label {
@@ -885,12 +901,7 @@ input[type="color"] {
   gap: 6px;
   width: 100%;
   padding: 7px 0;
-  font:
-    13px/1.4 Inter,
-    "PingFang SC",
-    "Microsoft YaHei",
-    system-ui,
-    sans-serif;
+  font: 13px/1.4 var(--ye-font);
   color: var(--ye-text);
   opacity: var(--ye-toolbar-opacity, 1);
   pointer-events: auto;
@@ -1365,6 +1376,22 @@ input[type="color"] {
     transition: none !important;
   }
 }
+@media (min-width: 940px) {
+  :host(:lang(en)) .body,
+  :host(:lang(ja)) .body {
+    grid-template-columns: 234px minmax(0, 1fr);
+  }
+}
+@media (max-width: 450px) {
+  .header .version {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .header .brand-mark {
+    display: none;
+  }
+}
 @media (max-width: 720px) {
   .overlay {
     padding: 8px;
@@ -1378,10 +1405,17 @@ input[type="color"] {
   }
   .header {
     height: 55px;
-    padding: 0 14px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .language-picker {
+    padding-inline: 5px;
   }
   .brand-title h2 {
-    font-size: 15px;
+    font-size: clamp(13px, 4vw, 15px);
+    line-height: 1.25;
+    word-break: keep-all;
+    text-wrap: balance;
   }
   .brand-title {
     gap: 7px;
@@ -1453,6 +1487,9 @@ input[type="color"] {
   }
   .field > input[type="text"] {
     width: 100%;
+  }
+  .field:has(> select) .field-copy {
+    flex-basis: 125px;
   }
   .field > select {
     max-width: 100%;
