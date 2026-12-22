@@ -3,6 +3,7 @@ import vue from "@vitejs/plugin-vue";
 import monkey from "vite-plugin-monkey";
 import pkg from "./package.json" with { type: "json" };
 const { version } = pkg;
+const name = "TubeCue · YouTube 双语字幕、弹幕与播放控制";
 
 export default defineConfig({
   plugins: [
@@ -11,12 +12,13 @@ export default defineConfig({
       entry: "src/main.ts",
       userscript: {
         name: {
-          "": "YouTube 增强",
-          en: "YouTube Enhancer",
-          "zh-CN": "YouTube 增强",
-          "zh-TW": "YouTube 增強",
-          ja: "YouTube 拡張",
+          "": name,
+          en: "TubeCue – Bilingual Subtitles, Scrolling Comments & Playback Controls for YouTube",
+          "zh-CN": name,
+          "zh-TW": "TubeCue · YouTube 雙語字幕、彈幕與播放控制",
+          ja: "TubeCue – YouTubeの2言語字幕・流れるコメント・再生コントロール",
         },
+        // Keep the original namespace and update endpoint across the rename.
         namespace: "https://github.com/Serendipity404/Enhancer-for-YouTube",
         version,
         author: "Serendipity404",

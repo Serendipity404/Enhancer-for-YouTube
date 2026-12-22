@@ -1,7 +1,6 @@
 export const panelMessages = {
-  "YouTube 增强": ["YouTube Enhancer", "YouTube 增強", "YouTube 拡張"],
-  "YouTube 增强设置": ["YouTube Enhancer settings", "YouTube 增強設定", "YouTube 拡張の設定"],
-  "YouTube 增强工具栏": ["YouTube Enhancer toolbar", "YouTube 增強工具列", "YouTube 拡張のツールバー"],
+  "TubeCue 设置": ["TubeCue settings", "TubeCue 設定", "TubeCue の設定"],
+  "TubeCue 工具栏": ["TubeCue toolbar", "TubeCue 工具列", "TubeCue のツールバー"],
   "界面语言": ["Interface language", "介面語言", "表示言語"],
   "关闭设置": ["Close settings", "關閉設定", "設定を閉じる"],
   "设置分类": ["Settings categories", "設定分類", "設定カテゴリー"],

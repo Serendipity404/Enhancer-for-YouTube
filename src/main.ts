@@ -21,7 +21,7 @@ function boot() {
   const host = document.createElement("div");
   const stopMenu = watchEffect((onCleanup) => {
     host.lang = locale.value;
-    const menu = GM_registerMenuCommand(t("YouTube 增强设置"), () => (ui.open = true));
+    const menu = GM_registerMenuCommand(t("TubeCue 设置"), () => (ui.open = true));
     onCleanup(() => GM_unregisterMenuCommand(menu));
   });
   host.id = "youtube-enhancer";

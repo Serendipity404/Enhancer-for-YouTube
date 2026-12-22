@@ -571,7 +571,7 @@ onBeforeUnmount(() => {
       class="toolbar"
       :class="{ centered: s.toolbarCentered, autohide: s.toolbarAutohide }"
       :lang="locale"
-      :aria-label="t('YouTube 增强工具栏')"
+      :aria-label="t('TubeCue 工具栏')"
     >
       <div class="toolbar-dock">
         <template v-for="(key, index) in controls" :key="key">
@@ -688,7 +688,7 @@ onBeforeUnmount(() => {
       class="panel"
       role="dialog"
       aria-modal="true"
-      :aria-label="t('YouTube 增强设置')"
+      :aria-label="t('TubeCue 设置')"
       @keydown.esc="ui.open = false"
       @keydown.tab="trapFocus"
     >
@@ -697,7 +697,7 @@ onBeforeUnmount(() => {
           <span class="brand-mark"><UiIcon name="play" /></span>
           <div>
             <div class="brand-title">
-              <h2>{{ t('YouTube 增强') }}</h2>
+              <h2>TubeCue</h2>
               <span class="version">{{ VERSION }}</span>
             </div>
           </div>

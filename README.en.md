@@ -1,4 +1,4 @@
-# YouTube Enhancer
+# TubeCue – Bilingual Subtitles, Scrolling Comments & Playback Controls for YouTube
 
 [简体中文](README.md) · **English** · [日本語](README.ja.md)
 
@@ -10,9 +10,11 @@ A userscript for YouTube on desktop and mobile. Watch with two subtitle tracks, 
 
 ## Quick start
 
+**Already installed?** Check for updates on the existing entry in your userscript manager. Reinstalling after the rename may create a duplicate.
+
 1. Install [Violentmonkey](https://violentmonkey.github.io/get-it/) if you don't already have a userscript manager.
 2. Open the [Greasy Fork listing](https://greasyfork.org/en/scripts/609294), select **Install this script** and confirm in your manager.
-3. Reload a YouTube video and click the gear on the script's toolbar. If the toolbar is hidden, open `YouTube Enhancer settings` from your userscript manager's menu.
+3. Reload a YouTube video and click the gear on the script's toolbar. If the toolbar is hidden, open `TubeCue settings` from your userscript manager's menu.
 
 The interface follows YouTube’s display language and falls back to Simplified Chinese. At the top of Settings, choose **English**, **简体中文**, **繁體中文** or **日本語**, or select **Follow YouTube** to restore automatic selection. This has no effect on your subtitle languages.
 

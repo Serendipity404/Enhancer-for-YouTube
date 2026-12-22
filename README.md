@@ -1,4 +1,4 @@
-# YouTube 增强
+# TubeCue · YouTube 双语字幕、弹幕与播放控制
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md)
 
@@ -10,9 +10,11 @@
 
 ## 快速开始
 
+**已安装旧版？** 在脚本管理器中对原有脚本检查更新。改名后直接重新安装可能产生两个条目。
+
 1. 在浏览器中安装 [Violentmonkey](https://violentmonkey.github.io/get-it/)。已有用户脚本管理器可直接进入下一步。
 2. 打开 [Greasy Fork 脚本页](https://greasyfork.org/zh-CN/scripts/609294)，点击「安装此脚本」，在管理器中确认安装。
-3. 刷新 YouTube 视频页，点击播放器工具栏的齿轮。隐藏工具栏后，也能从脚本管理器菜单打开「YouTube 增强设置」。
+3. 刷新 YouTube 视频页，点击播放器工具栏的齿轮。隐藏工具栏后，也能从脚本管理器菜单打开「TubeCue 设置」。
 
 界面默认跟随 YouTube 的显示语言，未匹配时使用简体中文。可在设置面板顶部切换 **English、简体中文、繁體中文、日本語**，或选择「跟随 YouTube」恢复自动识别。界面语言不影响字幕首选语言和翻译目标。
 
