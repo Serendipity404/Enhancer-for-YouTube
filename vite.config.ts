@@ -3,26 +3,21 @@ import vue from "@vitejs/plugin-vue";
 import monkey from "vite-plugin-monkey";
 import pkg from "./package.json" with { type: "json" };
 const { version } = pkg;
-const name = "TubeCue · YouTube 双语字幕、弹幕与播放控制";
+const name = "TubeCue";
 
 export default defineConfig({
   plugins: [
     vue(),
     monkey({
       entry: "src/main.ts",
+      build: { fileName: "enhancer-for-youtube.user.js" },
       userscript: {
-        name: {
-          "": name,
-          en: "TubeCue – Bilingual Subtitles, Scrolling Comments & Playback Controls for YouTube",
-          "zh-CN": name,
-          "zh-TW": "TubeCue · YouTube 雙語字幕、彈幕與播放控制",
-          ja: "TubeCue – YouTubeの2言語字幕・流れるコメント・再生コントロール",
-        },
-        // Keep the original namespace and update endpoint across the rename.
-        namespace: "https://github.com/Serendipity404/Enhancer-for-YouTube",
+        name,
+        namespace: "https://github.com/Serendipity404/TubeCue",
         version,
         author: "Serendipity404",
-        downloadURL: "https://update.greasyfork.org/scripts/609294/YouTube%20%E5%A2%9E%E5%BC%BA.user.js",
+        icon: "https://raw.githubusercontent.com/Serendipity404/TubeCue/master/assets/icon.svg",
+        downloadURL: "https://update.greasyfork.org/scripts/609294/TubeCue.user.js",
         description: {
           "": "YouTube 双语字幕、字幕样式与下载、评论与直播弹幕、播放、音量、画质、循环、小窗及外观增强",
           en: "Enhance YouTube with bilingual subtitles, subtitle styling and downloads, scrolling comments and live chat, playback, volume and quality controls, looping, a miniplayer and themes.",

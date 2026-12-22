@@ -1,12 +1,12 @@
-# TubeCue – Bilingual Subtitles, Scrolling Comments & Playback Controls for YouTube
+<h1><img src="assets/icon.svg" width="36" height="36" alt="TubeCue icon" align="absmiddle"> TubeCue</h1>
 
 [简体中文](README.md) · **English** · [日本語](README.ja.md)
 
-[![Latest release](https://img.shields.io/github/v/release/Serendipity404/Enhancer-for-YouTube)](https://github.com/Serendipity404/Enhancer-for-YouTube/releases/latest) [![CI](https://github.com/Serendipity404/Enhancer-for-YouTube/actions/workflows/ci.yml/badge.svg)](https://github.com/Serendipity404/Enhancer-for-YouTube/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-ISC-blue)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/Serendipity404/TubeCue)](https://github.com/Serendipity404/TubeCue/releases/latest) [![CI](https://github.com/Serendipity404/TubeCue/actions/workflows/ci.yml/badge.svg)](https://github.com/Serendipity404/TubeCue/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-ISC-blue)](LICENSE)
 
 A userscript for YouTube on desktop and mobile. Watch with two subtitle tracks, search for a phrase, jump to the line and loop the passage to hear it again.
 
-**[Install from Greasy Fork](https://greasyfork.org/en/scripts/609294)** · [Download from GitHub](https://github.com/Serendipity404/Enhancer-for-YouTube/releases/latest/download/enhancer-for-youtube.user.js) · [Release notes](https://github.com/Serendipity404/Enhancer-for-YouTube/releases)
+**[Install from Greasy Fork](https://greasyfork.org/en/scripts/609294)** · [Download from GitHub](https://github.com/Serendipity404/TubeCue/releases/latest/download/enhancer-for-youtube.user.js) · [Release notes](https://github.com/Serendipity404/TubeCue/releases)
 
 ## Quick start
 
@@ -75,6 +75,6 @@ npm run build
 
 `npm run dev` starts the development server. The build runs type checks and produces `dist/enhancer-for-youtube.user.js`. Run `npm exec vite preview -- --host 127.0.0.1 --port 4173 --strictPort` to [install the local build](http://127.0.0.1:4173/enhancer-for-youtube.user.js) in a browser on the same machine.
 
-[Testing guide in Chinese](TESTING.md) · [Settings](src/config.ts) · [Player lifecycle](src/runtime.ts) · [Subtitles](src/subtitles.ts) · [Report an issue](https://github.com/Serendipity404/Enhancer-for-YouTube/issues)
+[Testing guide in Chinese](TESTING.md) · [Settings](src/config.ts) · [Player lifecycle](src/runtime.ts) · [Subtitles](src/subtitles.ts) · [Report an issue](https://github.com/Serendipity404/TubeCue/issues)
 
 Built with Vue 3, TypeScript, Vite and vite-plugin-monkey. Shadow DOM isolates the interface styles. Enhancer for YouTube™ 3.0.19 served as a feature reference. The code and interface were developed independently, without the extension's code, icons or third-party theme files. Licensed under the [ISC License](LICENSE).

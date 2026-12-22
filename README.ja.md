@@ -1,12 +1,12 @@
-# TubeCue – YouTubeの2言語字幕・流れるコメント・再生コントロール
+<h1><img src="assets/icon.svg" width="36" height="36" alt="TubeCue icon" align="absmiddle"> TubeCue</h1>
 
 [简体中文](README.md) · [English](README.en.md) · **日本語**
 
-[![最新リリース](https://img.shields.io/github/v/release/Serendipity404/Enhancer-for-YouTube)](https://github.com/Serendipity404/Enhancer-for-YouTube/releases/latest) [![CI](https://github.com/Serendipity404/Enhancer-for-YouTube/actions/workflows/ci.yml/badge.svg)](https://github.com/Serendipity404/Enhancer-for-YouTube/actions/workflows/ci.yml) [![ライセンス](https://img.shields.io/badge/license-ISC-blue)](LICENSE)
+[![最新リリース](https://img.shields.io/github/v/release/Serendipity404/TubeCue)](https://github.com/Serendipity404/TubeCue/releases/latest) [![CI](https://github.com/Serendipity404/TubeCue/actions/workflows/ci.yml/badge.svg)](https://github.com/Serendipity404/TubeCue/actions/workflows/ci.yml) [![ライセンス](https://img.shields.io/badge/license-ISC-blue)](LICENSE)
 
 PC とスマートフォンのブラウザーで使える YouTube 用ユーザースクリプトです。原文と訳文を同時に表示し、気になるフレーズを検索して該当箇所に移動できます。聞き取りにくい部分は区間リピートで何度でも聞き直せます。
 
-**[Greasy Fork からインストール](https://greasyfork.org/ja/scripts/609294)** · [GitHub からダウンロード](https://github.com/Serendipity404/Enhancer-for-YouTube/releases/latest/download/enhancer-for-youtube.user.js) · [更新履歴](https://github.com/Serendipity404/Enhancer-for-YouTube/releases)
+**[Greasy Fork からインストール](https://greasyfork.org/ja/scripts/609294)** · [GitHub からダウンロード](https://github.com/Serendipity404/TubeCue/releases/latest/download/enhancer-for-youtube.user.js) · [更新履歴](https://github.com/Serendipity404/TubeCue/releases)
 
 ## インストールと初期設定
 
@@ -75,6 +75,6 @@ npm run build
 
 `npm run dev` で開発サーバーが起動します。ビルド時には型チェックが実行され、`dist/enhancer-for-youtube.user.js` が生成されます。`npm exec vite preview -- --host 127.0.0.1 --port 4173 --strictPort` を実行すると、同じ PC のブラウザーで[ローカル版をインストール](http://127.0.0.1:4173/enhancer-for-youtube.user.js)できます。
 
-[テスト手順（中国語）](TESTING.md) · [設定項目](src/config.ts) · [プレーヤーのライフサイクル](src/runtime.ts) · [字幕の実装](src/subtitles.ts) · [不具合の報告](https://github.com/Serendipity404/Enhancer-for-YouTube/issues)
+[テスト手順（中国語）](TESTING.md) · [設定項目](src/config.ts) · [プレーヤーのライフサイクル](src/runtime.ts) · [字幕の実装](src/subtitles.ts) · [不具合の報告](https://github.com/Serendipity404/TubeCue/issues)
 
 Vue 3、TypeScript、Vite、vite-plugin-monkey を使用し、Shadow DOM で画面のスタイルを分離しています。Enhancer for YouTube™ 3.0.19 の機能を参考に、コードと画面を独自に実装しました。元の拡張機能のコード、アイコン、第三者のテーマファイルは使用していません。[ISC ライセンス](LICENSE)で公開しています。

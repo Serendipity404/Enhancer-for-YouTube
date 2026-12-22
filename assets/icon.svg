@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="tubecue-title">
+  <title id="tubecue-title">TubeCue</title>
+  <defs>
+    <linearGradient id="tubecue-bg" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6C6FF5"/>
+      <stop offset="0.55" stop-color="#4D50B5"/>
+      <stop offset="1" stop-color="#2F317D"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#tubecue-bg)"/>
+  <path d="M53 28 L53 66 L87 47 Z" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="28" y="84" width="72" height="12" rx="6" fill="#fff"/>
+  <rect x="28" y="102" width="46" height="12" rx="6" fill="#FFB454"/>
+</svg>

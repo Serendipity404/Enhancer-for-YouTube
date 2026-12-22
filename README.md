@@ -1,12 +1,12 @@
-# TubeCue · YouTube 双语字幕、弹幕与播放控制
+<h1><img src="assets/icon.svg" width="36" height="36" alt="TubeCue icon" align="absmiddle"> TubeCue</h1>
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md)
 
-[![GitHub 版本](https://img.shields.io/github/v/release/Serendipity404/Enhancer-for-YouTube)](https://github.com/Serendipity404/Enhancer-for-YouTube/releases/latest) [![CI](https://github.com/Serendipity404/Enhancer-for-YouTube/actions/workflows/ci.yml/badge.svg)](https://github.com/Serendipity404/Enhancer-for-YouTube/actions/workflows/ci.yml) [![许可证](https://img.shields.io/badge/license-ISC-blue)](LICENSE)
+[![GitHub 版本](https://img.shields.io/github/v/release/Serendipity404/TubeCue)](https://github.com/Serendipity404/TubeCue/releases/latest) [![CI](https://github.com/Serendipity404/TubeCue/actions/workflows/ci.yml/badge.svg)](https://github.com/Serendipity404/TubeCue/actions/workflows/ci.yml) [![许可证](https://img.shields.io/badge/license-ISC-blue)](LICENSE)
 
 一款适用于 YouTube 桌面站和移动站的用户脚本。看外语视频时可以对照双语字幕，听不清的地方可以搜索原文、点击跳转，再用区间循环反复听。
 
-**[从 Greasy Fork 安装](https://greasyfork.org/zh-CN/scripts/609294)** · [从 GitHub 下载脚本](https://github.com/Serendipity404/Enhancer-for-YouTube/releases/latest/download/enhancer-for-youtube.user.js) · [更新记录](https://github.com/Serendipity404/Enhancer-for-YouTube/releases)
+**[从 Greasy Fork 安装](https://greasyfork.org/zh-CN/scripts/609294)** · [从 GitHub 下载脚本](https://github.com/Serendipity404/TubeCue/releases/latest/download/enhancer-for-youtube.user.js) · [更新记录](https://github.com/Serendipity404/TubeCue/releases)
 
 ## 快速开始
 
@@ -75,6 +75,6 @@ npm run build
 
 `npm run dev` 启动开发服务。构建会先执行类型检查，生成 `dist/enhancer-for-youtube.user.js`。运行 `npm exec vite preview -- --host 127.0.0.1 --port 4173 --strictPort` 后，可在本机浏览器[安装本地构建](http://127.0.0.1:4173/enhancer-for-youtube.user.js)。
 
-[测试说明](TESTING.md) · [配置定义](src/config.ts) · [播放器生命周期](src/runtime.ts) · [字幕实现](src/subtitles.ts) · [反馈问题](https://github.com/Serendipity404/Enhancer-for-YouTube/issues)
+[测试说明](TESTING.md) · [配置定义](src/config.ts) · [播放器生命周期](src/runtime.ts) · [字幕实现](src/subtitles.ts) · [反馈问题](https://github.com/Serendipity404/TubeCue/issues)
 
 基于 Vue 3、TypeScript、Vite 和 vite-plugin-monkey 开发，使用 Shadow DOM 隔离界面样式。功能参考 Enhancer for YouTube™ 3.0.19，代码和界面独立实现，未使用原扩展的代码、图标或第三方主题文件。采用 [ISC 许可证](LICENSE)。
